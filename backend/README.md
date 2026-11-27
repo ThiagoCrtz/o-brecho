@@ -50,6 +50,12 @@ O endereço padrão é `http://localhost:8080`. `GET /health` verifica se o serv
 não é uma verificação de disponibilidade do banco.
 
 O Flyway aplica as migrações versionadas em `src/main/resources/db/migration`.
+**Banco existente:** antes de iniciar esta versão, execute
+[`scripts/check_customer_duplicates.sql`](scripts/check_customer_duplicates.sql) no banco
+de destino e revise duplicidades com o administrador. A V2 exige telefone exclusivo por dígitos
+e e-mail exclusivo ignorando caixa e espaços nas extremidades, inclusive entre clientes arquivados.
+E-mails vazios podem se repetir. A migração falha se houver duplicidades; não remove dados.
+Não substitua uma V2 já aplicada com conteúdo diferente: confira o histórico Flyway antes de atualizar.
 O administrador inicial é criado somente se não houver nenhum funcionário.
 Após a primeira inicialização, retire `BOOTSTRAP_USERNAME` e `BOOTSTRAP_PASSWORD` do ambiente.
 Alterar essas variáveis depois **não redefine** a senha existente.
@@ -63,12 +69,14 @@ e a equipe pela API antes de receber e aprovar as primeiras peças.
 |---|---|---|---|
 | Consultar doações, peças, categorias e clientes | Sim | Sim | Sim |
 | Receber doação | Sim | Sim | Sim |
-| Descartar peça pendente e reabrir peça descartada | Sim | Sim | Sim |
-| Aprovar triagem e definir categoria/preço | Sim | Não | Sim |
+| Descartar peça pendente e reabrir peça descartada | Sim | Não | Não |
+| Aprovar triagem e definir categoria/preço | Sim | Não | Não |
 | Alterar localização de peça disponível | Sim | Não | Sim |
-| Registrar venda e conceder desconto | Sim | Sim | Não |
+| Registrar venda pelo preço integral | Sim | Sim | Não |
+| Conceder desconto por item ou no total | Sim | Não | Não |
 | Cadastrar/editar cliente | Sim | Sim | Sim |
-| Consultar vendas, relatórios e histórico de clientes | Sim | Sim | Sim |
+| Consultar caixa geral e relatórios | Sim | Não | Não |
+| Consultar histórico filtrado por cliente | Sim | Sim | Sim |
 | Arquivar cliente | Sim | Não | Não |
 | Cadastrar categorias | Sim | Não | Não |
 | Gerenciar equipe, perfis e senhas | Sim | Não | Não |
@@ -78,8 +86,8 @@ Perfis no contrato: `ADMINISTRADOR`, `ATENDENTE`, `TRIAGEM`.
 O perfil de gestor da interface corresponde a `ADMINISTRADOR`; Clara corresponde a `TRIAGEM`.
 A permissão vem da conta consultada no banco, nunca de um perfil enviado pelo cliente.
 
-As regras confirmadas pelo responsável pelo projeto são: administradores e triagem podem aprovar;
-atendentes podem conceder descontos; toda a equipe pode consultar relatórios e histórico.
+As regras revisadas reservam decisões de triagem, descontos e caixa geral ao administrador.
+Toda a equipe pode consultar o histórico de um cliente, com filtro aplicado no servidor.
 As demais restrições da tabela são a política inicial implementada e estão centralizadas em
 `domain/Actor.java` e nos serviços de aplicação.
 
@@ -96,7 +104,7 @@ As demais restrições da tabela são a política inicial implementada e estão 
 - O preço negociado de um item não pode superar seu preço cadastrado.
   O total final não pode superar a soma dos preços negociados e precisa ser positivo.
 - Não foi definido teto percentual de desconto: qualquer desconto que mantenha o total positivo
-  é permitido aos vendedores autorizados. Não há acréscimo de preço na venda.
+  é permitido somente ao administrador. Não há acréscimo de preço na venda.
 - Valores usam `BigDecimal` e `NUMERIC`, com duas casas decimais.
   O desconto final é distribuído proporcionalmente e o último centavo é preservado.
   Descontos muito altos podem zerar uma linha; a venda inteira não pode ser gratuita.
@@ -179,9 +187,15 @@ A futura integração precisará adaptar os nomes dos campos e substituir o arma
 
 ## Validação e limites desta entrega
 
-A suíte executada em 09/11/2026 possui 25 testes: 23 de integração e 2 de valores monetários.
+Em 27/11/2026, `mvn spotless:apply verify` concluiu com sucesso:
+**31 testes aprovados** (29 de integração e 2 de valores monetários), sem falhas ou testes ignorados.
+Os testes cobrem as permissões revisadas, as duas formas de desconto, contatos exclusivos,
+recusas sem gravações, histórico filtrado e a permissão de movimentação da triagem.
 Foram executados com PostgreSQL 18.3 e servidor Spring Boot real, além dos testes via MockMvc.
 O comando `mvn verify` produz o JAR e verifica a formatação.
 
 Não houve integração com o front-end, migração de dados reais, implantação em servidor,
 teste de carga ou auditoria externa de segurança. Nenhum teste comprova ausência de todos os defeitos.
+O pacote externo de contatos não pôde ser obtido pelo link fornecido; esta implementação segue
+a especificação recebida, sem comparação com o ZIP. A V2 foi validada no PostgreSQL temporário
+dos testes. Antes de aplicá-la em um banco existente, siga a revisão de duplicidades descrita acima.

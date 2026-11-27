@@ -292,6 +292,16 @@
               }
             }
           },
+          "409": {
+            "description": "Conflito de telefone ou e-mail (inclusive de cliente arquivado), estado ou chave de reenvio; detail identifica o conflito.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
           "default": {
             "description": "Erro. Consulte API.md.",
             "content": {
@@ -566,6 +576,16 @@
           "204": {
             "description": "Concluído, sem corpo."
           },
+          "409": {
+            "description": "Conflito de telefone ou e-mail (inclusive de cliente arquivado), estado ou chave de reenvio; detail identifica o conflito.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
           "default": {
             "description": "Erro. Consulte API.md.",
             "content": {
@@ -703,11 +723,21 @@
     },
     "/api/triagens/{id}/aprovar": {
       "post": {
-        "summary": "aprovar peça; id é o UUID do produto",
+        "summary": "aprovar peça; id é o UUID do produto (somente administrador)",
         "operationId": "postapitriagensidaprovar",
         "responses": {
           "204": {
             "description": "Concluído, sem corpo."
+          },
+          "403": {
+            "description": "Atendente e triagem não podem executar esta operação; peça preservada.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
           },
           "default": {
             "description": "Erro. Consulte API.md.",
@@ -745,11 +775,21 @@
     },
     "/api/triagens/{id}/descartar": {
       "post": {
-        "summary": "descartar peça; id é o UUID do produto",
+        "summary": "descartar peça; id é o UUID do produto (somente administrador)",
         "operationId": "postapitriagensiddescartar",
         "responses": {
           "204": {
             "description": "Concluído, sem corpo."
+          },
+          "403": {
+            "description": "Atendente e triagem não podem executar esta operação; peça preservada.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
           },
           "default": {
             "description": "Erro. Consulte API.md.",
@@ -787,11 +827,21 @@
     },
     "/api/triagens/{id}/reavaliar": {
       "post": {
-        "summary": "reavaliar peça; id é o UUID do produto",
+        "summary": "reavaliar peça; id é o UUID do produto (somente administrador)",
         "operationId": "postapitriagensidreavaliar",
         "responses": {
           "204": {
             "description": "Concluído, sem corpo."
+          },
+          "403": {
+            "description": "Atendente e triagem não podem executar esta operação; peça preservada.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
           },
           "default": {
             "description": "Erro. Consulte API.md.",
@@ -884,6 +934,26 @@
               }
             }
           },
+          "403": {
+            "description": "Perfil sem permissão para vender ou conceder desconto.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflito de telefone ou e-mail (inclusive de cliente arquivado), estado ou chave de reenvio; detail identifica o conflito.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
           "default": {
             "description": "Erro. Consulte API.md.",
             "content": {
@@ -915,7 +985,8 @@
               }
             }
           }
-        }
+        },
+        "description": "Administrador e atendente vendem. Somente administrador pode reduzir itens[].precoNegociado abaixo do preço no banco ou total abaixo da soma dos itens. Triagem recebe 403. Recusas não gravam cliente, venda, itens, recebimento ou estoque. Reenvio idêntico com Idempotency-Key preserva a venda existente."
       },
       "get": {
         "summary": "Consultar vendas e histórico",
@@ -930,6 +1001,16 @@
                   "items": {
                     "$ref": "#/components/schemas/SaleSummary"
                   }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Consulta do caixa geral restrita ao administrador.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
                 }
               }
             }
@@ -993,9 +1074,11 @@
             "schema": {
               "type": "string",
               "format": "uuid"
-            }
+            },
+            "description": "Obrigatório para atendente e triagem; restringe o histórico ao cliente informado."
           }
-        ]
+        ],
+        "description": "Sem clienteId: somente ADMINISTRADOR (caixa geral). Com clienteId: ADMINISTRADOR, ATENDENTE e TRIAGEM; filtro obrigatório no servidor, inclusive para cliente arquivado. Cliente inexistente retorna lista vazia."
       }
     },
     "/api/vendas/{id}": {
@@ -1039,7 +1122,7 @@
     },
     "/api/relatorios": {
       "get": {
-        "summary": "Relatório financeiro (toda a equipe)",
+        "summary": "Relatório financeiro (somente administrador)",
         "operationId": "getapirelatorios",
         "responses": {
           "200": {
@@ -1048,6 +1131,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Report"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Relatórios restritos ao administrador.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
                 }
               }
             }
@@ -1300,12 +1393,13 @@
             "type": "string",
             "maxLength": 25,
             "minLength": 8,
-            "pattern": "^[+()0-9 .-]{8,25}$"
+            "pattern": "^[+()0-9 .-]{8,25}$",
+            "description": "Exclusivo por dígitos, inclusive entre clientes arquivados. Conflito retorna 409."
           },
           "email": {
             "type": "string",
             "maxLength": 254,
-            "description": "E-mail válido ou texto vazio."
+            "description": "E-mail válido ou vazio. Normalizado para minúsculas e sem espaços nas extremidades. Quando preenchido, exclusivo inclusive entre clientes arquivados; conflito retorna 409."
           },
           "observacoes": {
             "type": "string",
@@ -1478,7 +1572,8 @@
             "type": "number",
             "minimum": 0.01,
             "maximum": 9999999.99,
-            "multipleOf": 0.01
+            "multipleOf": 0.01,
+            "description": "Opcional: usa preço do banco quando omitido. Redução exige ADMINISTRADOR; acréscimo é rejeitado."
           }
         },
         "required": [
@@ -1508,7 +1603,8 @@
             "type": "number",
             "minimum": 0.01,
             "maximum": 9999999.99,
-            "multipleOf": 0.01
+            "multipleOf": 0.01,
+            "description": "Opcional: soma dos preços dos itens quando omitido. Redução dessa soma exige ADMINISTRADOR."
           },
           "pagamento": {
             "type": "string",
@@ -1524,7 +1620,7 @@
           "pagamento"
         ],
         "additionalProperties": false,
-        "description": "Informe exatamente um de clienteId ou novoCliente. Preços e total omitidos usam os valores do banco.",
+        "description": "Informe exatamente um de clienteId ou novoCliente. Preço de item omitido usa o valor do banco; total omitido usa a soma dos preços dos itens. Descontos por item ou no total exigem ADMINISTRADOR.",
         "oneOf": [
           {
             "required": [

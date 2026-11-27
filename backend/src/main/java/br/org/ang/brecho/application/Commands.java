@@ -29,7 +29,11 @@ public final class Commands {
       @NotBlank @Size(max = 120) String nome,
       @NotBlank @Pattern(regexp = "[+()0-9 .-]{8,25}") String telefone,
       @NotNull @Email @Size(max = 254) String email,
-      @NotNull @Size(max = 1000) String observacoes) {}
+      @NotNull @Size(max = 1000) String observacoes) {
+    public Customer {
+      if (email != null) email = email.trim().toLowerCase(java.util.Locale.ROOT);
+    }
+  }
 
   public record Category(
       @NotBlank @Size(max = 120) String nome, @NotNull @Size(max = 500) String descricao) {}

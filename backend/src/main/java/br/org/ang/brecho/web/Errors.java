@@ -35,6 +35,17 @@ public class Errors {
 
   @ExceptionHandler(DataIntegrityViolationException.class)
   ResponseEntity<ProblemDetail> conflict(Exception e) {
+    for (Throwable cause = e; cause != null; cause = cause.getCause()) {
+      if (cause instanceof org.postgresql.util.PSQLException sql
+          && "23505".equals(sql.getSQLState())
+          && sql.getServerErrorMessage() != null) {
+        String constraint = sql.getServerErrorMessage().getConstraint();
+        if ("customer_phone_unique".equals(constraint))
+          return response(409, "Telefone já cadastrado para outro cliente, inclusive arquivado.");
+        if ("customer_email_unique".equals(constraint))
+          return response(409, "E-mail já cadastrado para outro cliente, inclusive arquivado.");
+      }
+    }
     return response(409, "Operação em conflito com um registro existente.");
   }
 

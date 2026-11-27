@@ -27,7 +27,7 @@ public class InventoryService {
 
   @Transactional
   public void approve(Actor actor, UUID id, Approve command) {
-    actor.requireApproval();
+    actor.requireManager();
     inventory.lock(id).requireStatus("PENDENTE");
     RuleViolation.require(inventory.categoryExists(command.categoriaId()), "Categoria inválida.");
     Pricing.money(command.preco());
@@ -37,6 +37,7 @@ public class InventoryService {
 
   @Transactional
   public void reject(Actor actor, UUID id, Note command) {
+    actor.requireManager();
     inventory.lock(id).requireStatus("PENDENTE");
     inventory.changeStatus(id, "DESCARTADO", command.observacao());
     audit.record(actor.id(), "TRIAGEM_DESCARTADA", id, command.observacao());
@@ -44,6 +45,7 @@ public class InventoryService {
 
   @Transactional
   public void reassess(Actor actor, UUID id, Note command) {
+    actor.requireManager();
     inventory.lock(id).requireStatus("DESCARTADO");
     inventory.changeStatus(id, "PENDENTE", command.observacao());
     audit.record(actor.id(), "TRIAGEM_REABERTA", id, command.observacao());

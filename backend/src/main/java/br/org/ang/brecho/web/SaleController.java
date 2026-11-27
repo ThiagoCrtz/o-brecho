@@ -37,16 +37,20 @@ public class SaleController {
 
   @GetMapping("/vendas")
   public List<Map<String, Object>> list(
+      @AuthenticationPrincipal Actor actor,
       @RequestParam LocalDate inicio,
       @RequestParam LocalDate fim,
       @RequestParam(required = false) UUID clienteId,
       @RequestParam(defaultValue = "0") @Min(0) @Max(100000) int pagina,
       @RequestParam(defaultValue = "50") @Min(1) @Max(100) int tamanho) {
-    return sales.list(inicio, fim, clienteId, pagina, tamanho);
+    return sales.list(actor, inicio, fim, clienteId, pagina, tamanho);
   }
 
   @GetMapping("/relatorios")
-  public Map<String, Object> report(@RequestParam LocalDate inicio, @RequestParam LocalDate fim) {
-    return sales.report(inicio, fim);
+  public Map<String, Object> report(
+      @AuthenticationPrincipal Actor actor,
+      @RequestParam LocalDate inicio,
+      @RequestParam LocalDate fim) {
+    return sales.report(actor, inicio, fim);
   }
 }

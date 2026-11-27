@@ -15,7 +15,7 @@ Content-Type: application/json
 GET {{base}}/api/auth/me
 Authorization: Bearer {{token}}
 
-### Cadastrar Clara (perfil com permissão para aprovar)
+### Cadastrar Clara (triagem pode movimentar peças; aprovação exige administrador)
 POST {{base}}/api/equipe
 Authorization: Bearer {{token}}
 Content-Type: application/json
@@ -54,7 +54,7 @@ Content-Type: application/json
 
 {"nome":"Cliente","telefone":"11999999999","email":"","observacoes":""}
 
-### Vender com desconto (administrador ou atendente)
+### Vender com desconto (somente administrador; atendente vende pelo preço integral)
 POST {{base}}/api/vendas
 Authorization: Bearer {{token}}
 Idempotency-Key: {{chaveVenda}}

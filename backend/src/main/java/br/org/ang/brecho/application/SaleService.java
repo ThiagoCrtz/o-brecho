@@ -68,12 +68,15 @@ public class SaleService {
           price.compareTo(product.price()) <= 0,
           "O preço negociado não pode superar o preço da peça.");
       products.add(product);
+      if (price.compareTo(product.price()) < 0) current.actor().requireManager();
       prices.add(price);
     }
     BigDecimal total =
         command.total() == null
             ? prices.stream().reduce(BigDecimal.ZERO, BigDecimal::add)
             : command.total();
+    if (total.compareTo(prices.stream().reduce(BigDecimal.ZERO, BigDecimal::add)) < 0)
+      current.actor().requireManager();
     List<BigDecimal> amounts = Pricing.distribute(prices, total);
     UUID customer = command.clienteId();
     if (customer == null) {
@@ -102,12 +105,14 @@ public class SaleService {
   }
 
   public List<Map<String, Object>> list(
-      LocalDate from, LocalDate to, UUID customer, int page, int size) {
+      Actor actor, LocalDate from, LocalDate to, UUID customer, int page, int size) {
+    if (customer == null) actor.requireManager();
     var period = period(from, to);
     return sales.list(period[0], period[1], customer, page, size);
   }
 
-  public Map<String, Object> report(LocalDate from, LocalDate to) {
+  public Map<String, Object> report(Actor actor, LocalDate from, LocalDate to) {
+    actor.requireManager();
     var period = period(from, to);
     return sales.report(period[0], period[1]);
   }

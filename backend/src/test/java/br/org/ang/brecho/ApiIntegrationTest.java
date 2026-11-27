@@ -125,18 +125,217 @@ class ApiIntegrationTest {
   }
 
   @Test
-  void claraCanApproveButAttendantCannot() throws Exception {
+  void stockLocationStillAllowsTriageAndAdministrator() throws Exception {
+    UUID id = piece("DISPONIVEL");
+    request(patch("/api/produtos/" + id + "/localizacao"), attendant, new Commands.Stock("Negada"))
+        .andExpect(status().isForbidden());
+    assertEquals(
+        "Prateleira",
+        db.queryForObject("SELECT location FROM product WHERE id=?", String.class, id));
+    for (UUID user : List.of(triage, admin)) {
+      request(
+              patch("/api/produtos/" + id + "/localizacao"),
+              user,
+              new Commands.Stock(user.toString()))
+          .andExpect(status().isNoContent());
+      assertEquals(
+          user.toString(),
+          db.queryForObject("SELECT location FROM product WHERE id=?", String.class, id));
+    }
+  }
+
+  @Test
+  void bothDiscountPathsRequireAdministratorBeforeAnyWrites() throws Exception {
+    for (UUID user : List.of(attendant, triage, admin)) {
+      for (boolean lineDiscount : List.of(true, false)) {
+        UUID id = piece("DISPONIVEL"), key = UUID.randomUUID();
+        db.update("UPDATE product SET price=30 WHERE id=?", id);
+        var body =
+            new Commands.Sale(
+                null,
+                new Commands.Customer("Nova", lineDiscount ? "11777777777" : "11666666666", "", ""),
+                List.of(new Commands.Line(id, new BigDecimal(lineDiscount ? "29.99" : "30.00"))),
+                new BigDecimal("29.99"),
+                Commands.PaymentMethod.PIX);
+        var before = writeCounts();
+        if (!user.equals(admin)) {
+          request(post("/api/vendas").header("Idempotency-Key", key), user, body)
+              .andExpect(status().isForbidden());
+          assertEquals(before, writeCounts());
+          assertEquals(
+              "DISPONIVEL",
+              db.queryForObject("SELECT status FROM product WHERE id=?", String.class, id));
+        } else {
+          var first =
+              request(post("/api/vendas").header("Idempotency-Key", key), user, body)
+                  .andExpect(status().isCreated())
+                  .andReturn()
+                  .getResponse()
+                  .getContentAsString();
+          var after = writeCounts();
+          request(post("/api/vendas").header("Idempotency-Key", key), user, body)
+              .andExpect(status().isCreated())
+              .andExpect(content().json(first));
+          assertEquals(after, writeCounts());
+        }
+      }
+    }
+  }
+
+  Map<String, Integer> writeCounts() {
+    Map<String, Integer> counts = new HashMap<>();
+    for (String table : List.of("customer", "sale", "sale_item", "payment", "audit_event"))
+      counts.put(table, db.queryForObject("SELECT count(*) FROM " + table, Integer.class));
+    return counts;
+  }
+
+  @Test
+  void attendantCanSellAtDatabasePriceAndRetryAndTriageCannot() throws Exception {
+    UUID id = piece("DISPONIVEL"), key = UUID.randomUUID();
+    db.update("UPDATE product SET price=30 WHERE id=?", id);
+    var body =
+        new Commands.Sale(
+            customer,
+            null,
+            List.of(new Commands.Line(id, new BigDecimal("30.00"))),
+            new BigDecimal("30.00"),
+            Commands.PaymentMethod.PIX);
+    request(post("/api/vendas").header("Idempotency-Key", key), triage, body)
+        .andExpect(status().isForbidden());
+    request(post("/api/vendas").header("Idempotency-Key", key), attendant, body)
+        .andExpect(status().isCreated());
+    request(post("/api/vendas").header("Idempotency-Key", key), attendant, body)
+        .andExpect(status().isCreated());
+    assertEquals(1, db.queryForObject("SELECT count(*) FROM sale", Integer.class));
+    assertEquals(
+        new BigDecimal("30.00"), db.queryForObject("SELECT amount FROM payment", BigDecimal.class));
+  }
+
+  @Test
+  void contactConflictsCoverCreationUpdatesAndSalesIncludingArchivedCustomers() throws Exception {
+    db.update(
+        "UPDATE customer SET email=' CLIENTE@EXAMPLE.COM ',active=FALSE WHERE id=?", customer);
+    UUID other = UUID.randomUUID();
+    db.update("INSERT INTO customer VALUES (?, 'Outro', '11888888888', '', '', TRUE)", other);
+    for (boolean phone : List.of(true, false)) {
+      var duplicate =
+          new Commands.Customer(
+              "Duplicado",
+              phone ? "(11) 99999-9999" : "11777777777",
+              phone ? "" : " cliente@example.com ",
+              "");
+      String field = phone ? "Telefone" : "E-mail";
+      var before = writeCounts();
+      request(post("/api/clientes"), attendant, duplicate)
+          .andExpect(status().isConflict())
+          .andExpect(jsonPath("$.detail", org.hamcrest.Matchers.containsString(field)));
+      request(put("/api/clientes/" + other), triage, duplicate)
+          .andExpect(status().isConflict())
+          .andExpect(jsonPath("$.detail", org.hamcrest.Matchers.containsString(field)));
+      UUID product = piece("DISPONIVEL");
+      var body =
+          new Commands.Sale(
+              null,
+              duplicate,
+              List.of(new Commands.Line(product, null)),
+              null,
+              Commands.PaymentMethod.PIX);
+      request(post("/api/vendas").header("Idempotency-Key", UUID.randomUUID()), attendant, body)
+          .andExpect(status().isConflict())
+          .andExpect(jsonPath("$.detail", org.hamcrest.Matchers.containsString(field)));
+      assertEquals(before, writeCounts());
+      assertEquals(
+          "DISPONIVEL",
+          db.queryForObject("SELECT status FROM product WHERE id=?", String.class, product));
+      assertEquals(
+          "11888888888",
+          db.queryForObject("SELECT phone FROM customer WHERE id=?", String.class, other));
+    }
+  }
+
+  @Test
+  void customersCanKeepOwnContactsAndMultipleBlankEmails() throws Exception {
+    var own =
+        Map.of(
+            "nome",
+            "Cliente",
+            "telefone",
+            "(11) 99999-9999",
+            "email",
+            " CLIENTE@Example.com ",
+            "observacoes",
+            "");
+    request(put("/api/clientes/" + customer), attendant, own).andExpect(status().isNoContent());
+    request(put("/api/clientes/" + customer), attendant, own).andExpect(status().isNoContent());
+    assertEquals(
+        "cliente@example.com",
+        db.queryForObject("SELECT email FROM customer WHERE id=?", String.class, customer));
+    for (String phone : List.of("11888888888", "11777777777"))
+      request(
+              post("/api/clientes"),
+              triage,
+              Map.of("nome", "Sem email", "telefone", phone, "email", "  ", "observacoes", ""))
+          .andExpect(status().isCreated());
+  }
+
+  @Test
+  void concurrentCustomerCreationCannotDuplicateNormalizedContacts() throws Exception {
+    var executor = Executors.newFixedThreadPool(2);
+    try {
+      for (boolean phone : List.of(true, false)) {
+        CountDownLatch ready = new CountDownLatch(2), go = new CountDownLatch(1);
+        List<Future<Integer>> outcomes = new ArrayList<>();
+        for (int i = 0; i < 2; i++) {
+          var body =
+              new Commands.Customer(
+                  "Concorrente",
+                  phone
+                      ? (i == 0 ? "(11) 55555-5555" : "11555555555")
+                      : (i == 0 ? "11444444444" : "11333333333"),
+                  phone ? "" : (i == 0 ? " EMAIL@example.com " : "email@EXAMPLE.COM"),
+                  "");
+          outcomes.add(
+              executor.submit(
+                  () -> {
+                    ready.countDown();
+                    if (!go.await(5, TimeUnit.SECONDS)) throw new IllegalStateException("Timeout");
+                    return request(post("/api/clientes"), attendant, body)
+                        .andReturn()
+                        .getResponse()
+                        .getStatus();
+                  }));
+        }
+        assertTrue(ready.await(5, TimeUnit.SECONDS));
+        go.countDown();
+        List<Integer> statuses = new ArrayList<>();
+        for (var outcome : outcomes) statuses.add(outcome.get(15, TimeUnit.SECONDS));
+        Collections.sort(statuses);
+        assertEquals(List.of(201, 409), statuses);
+      }
+      assertEquals(3, db.queryForObject("SELECT count(*) FROM customer", Integer.class));
+    } finally {
+      executor.shutdownNow();
+    }
+  }
+
+  @Test
+  void onlyAdministratorCanApprove() throws Exception {
     UUID id = piece("PENDENTE");
     request(post("/api/triagens/" + id + "/aprovar"), attendant, approval())
         .andExpect(status().isForbidden());
     request(post("/api/triagens/" + id + "/aprovar"), triage, approval())
+        .andExpect(status().isForbidden());
+    assertEquals(
+        "PENDENTE", db.queryForObject("SELECT status FROM product WHERE id=?", String.class, id));
+    assertEquals(0, db.queryForObject("SELECT count(*) FROM audit_event", Integer.class));
+    request(post("/api/triagens/" + id + "/aprovar"), admin, approval())
         .andExpect(status().isNoContent());
     request(post("/api/triagens/" + id + "/aprovar"), admin, approval())
         .andExpect(status().isConflict());
     assertEquals(
         "DISPONIVEL", db.queryForObject("SELECT status FROM product WHERE id=?", String.class, id));
     assertEquals(
-        triage,
+        admin,
         db.queryForObject("SELECT actor_id FROM audit_event WHERE entity_id=?", UUID.class, id));
   }
 
@@ -176,24 +375,38 @@ class ApiIntegrationTest {
   @Test
   void rejectingAndReopeningRespectState() throws Exception {
     UUID id = piece("PENDENTE");
-    request(post("/api/triagens/" + id + "/descartar"), attendant, Map.of("observacao", "Rasgada"))
+    for (UUID user : List.of(attendant, triage)) {
+      request(post("/api/triagens/" + id + "/descartar"), user, Map.of("observacao", "Rasgada"))
+          .andExpect(status().isForbidden());
+      assertEquals(
+          "PENDENTE", db.queryForObject("SELECT status FROM product WHERE id=?", String.class, id));
+    }
+    request(post("/api/triagens/" + id + "/descartar"), admin, Map.of("observacao", "Rasgada"))
         .andExpect(status().isNoContent());
-    request(post("/api/triagens/" + id + "/reavaliar"), triage, Map.of("observacao", "Reparada"))
+    for (UUID user : List.of(attendant, triage)) {
+      request(post("/api/triagens/" + id + "/reavaliar"), user, Map.of("observacao", "Reparada"))
+          .andExpect(status().isForbidden());
+      assertEquals(
+          "DESCARTADO",
+          db.queryForObject("SELECT status FROM product WHERE id=?", String.class, id));
+    }
+    assertEquals(1, db.queryForObject("SELECT count(*) FROM audit_event", Integer.class));
+    request(post("/api/triagens/" + id + "/reavaliar"), admin, Map.of("observacao", "Reparada"))
         .andExpect(status().isNoContent());
-    request(post("/api/triagens/" + id + "/reavaliar"), triage, Map.of("observacao", "Repetida"))
+    request(post("/api/triagens/" + id + "/reavaliar"), admin, Map.of("observacao", "Repetida"))
         .andExpect(status().isConflict());
   }
 
   @Test
-  void attendantCanDiscountAndRetryWithoutDuplicating() throws Exception {
+  void administratorCanDiscountAndRetryWithoutDuplicating() throws Exception {
     UUID id = piece("DISPONIVEL"), key = UUID.randomUUID();
     var body = sale(id, new BigDecimal("59.90"));
     var first =
-        request(post("/api/vendas").header("Idempotency-Key", key), attendant, body)
+        request(post("/api/vendas").header("Idempotency-Key", key), admin, body)
             .andExpect(status().isCreated())
             .andReturn();
     var second =
-        request(post("/api/vendas").header("Idempotency-Key", key), attendant, body)
+        request(post("/api/vendas").header("Idempotency-Key", key), admin, body)
             .andExpect(status().isCreated())
             .andReturn();
     assertEquals(
@@ -207,10 +420,10 @@ class ApiIntegrationTest {
     assertEquals(1, db.queryForObject("SELECT count(*) FROM sale", Integer.class));
     request(
             post("/api/vendas").header("Idempotency-Key", key),
-            attendant,
+            admin,
             sale(id, new BigDecimal("50.00")))
         .andExpect(status().isConflict());
-    request(post("/api/vendas").header("Idempotency-Key", UUID.randomUUID()), attendant, body)
+    request(post("/api/vendas").header("Idempotency-Key", UUID.randomUUID()), admin, body)
         .andExpect(status().isConflict());
   }
 
@@ -287,7 +500,7 @@ class ApiIntegrationTest {
       var body =
           new Commands.Sale(
               null,
-              new Commands.Customer("Nova", "11999999999", "", ""),
+              new Commands.Customer("Nova", "11888888888", "", ""),
               List.of(new Commands.Line(id, null)),
               null,
               Commands.PaymentMethod.PIX);
@@ -342,12 +555,37 @@ class ApiIntegrationTest {
   }
 
   @Test
-  void wholeTeamCanReadFinanceAndHistoryButNotManageUsers() throws Exception {
+  void onlyAdministratorCanReadCashAndWholeTeamCanReadFilteredHistory() throws Exception {
+    UUID other = UUID.randomUUID();
+    db.update("INSERT INTO customer VALUES (?, 'Outro', '11888888888', '', '', TRUE)", other);
+    request(
+            post("/api/vendas").header("Idempotency-Key", UUID.randomUUID()),
+            attendant,
+            sale(piece("DISPONIVEL"), null))
+        .andExpect(status().isCreated());
+    var otherSale =
+        new Commands.Sale(
+            other,
+            null,
+            List.of(new Commands.Line(piece("DISPONIVEL"), null)),
+            null,
+            Commands.PaymentMethod.PIX);
+    request(post("/api/vendas").header("Idempotency-Key", UUID.randomUUID()), admin, otherSale)
+        .andExpect(status().isCreated());
+    LocalDate day = LocalDate.now(ZoneId.of("America/Sao_Paulo"));
+    String period = "?inicio=" + day + "&fim=" + day;
+    db.update("UPDATE customer SET active=FALSE WHERE id=?", customer);
     for (UUID user : List.of(admin, attendant, triage)) {
-      request(get("/api/relatorios?inicio=2026-01-01&fim=2026-12-31"), user, null)
-          .andExpect(status().isOk());
-      request(get("/api/vendas?inicio=2026-01-01&fim=2026-12-31&clienteId=" + customer), user, null)
-          .andExpect(status().isOk());
+      int expected = user.equals(admin) ? 200 : 403;
+      request(get("/api/relatorios" + period), user, null).andExpect(status().is(expected));
+      request(get("/api/vendas" + period), user, null).andExpect(status().is(expected));
+      request(get("/api/vendas" + period + "&clienteId=" + customer), user, null)
+          .andExpect(status().isOk())
+          .andExpect(jsonPath("$.length()").value(1))
+          .andExpect(jsonPath("$[0].customer_id").value(customer.toString()));
+      request(get("/api/vendas" + period + "&clienteId=" + UUID.randomUUID()), user, null)
+          .andExpect(status().isOk())
+          .andExpect(jsonPath("$.length()").value(0));
     }
     request(get("/api/equipe"), triage, null).andExpect(status().isForbidden());
     request(get("/api/equipe"), attendant, null).andExpect(status().isForbidden());
@@ -522,11 +760,11 @@ class ApiIntegrationTest {
     UUID id = piece("DISPONIVEL");
     request(
             post("/api/vendas").header("Idempotency-Key", UUID.randomUUID()),
-            attendant,
+            admin,
             sale(id, new BigDecimal("59.90")))
         .andExpect(status().isCreated());
     LocalDate day = LocalDate.now(ZoneId.of("America/Sao_Paulo"));
-    request(get("/api/relatorios?inicio=" + day + "&fim=" + day), triage, null)
+    request(get("/api/relatorios?inicio=" + day + "&fim=" + day), admin, null)
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.vendas").value(1))
         .andExpect(jsonPath("$.recebido").value(59.90))
@@ -541,7 +779,7 @@ class ApiIntegrationTest {
     var body =
         new Commands.Sale(
             null,
-            new Commands.Customer("Nova", "11999999999", "", ""),
+            new Commands.Customer("Nova", "11888888888", "", ""),
             List.of(new Commands.Line(id, null)),
             null,
             Commands.PaymentMethod.DINHEIRO);

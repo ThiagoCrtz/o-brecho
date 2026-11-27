@@ -43,6 +43,40 @@ Produtos aceitam `status=PENDENTE|DISPONIVEL|DESCARTADO|VENDIDO`.
 Vendas e relatórios exigem `inicio=AAAA-MM-DD&fim=AAAA-MM-DD` (período máximo de dez anos).
 Vendas também aceitam `clienteId=UUID`.
 
+## Permissões
+
+- Aprovar, descartar ou reavaliar triagem: somente `ADMINISTRADOR`.
+  Recusas retornam 403 sem alterar a peça.
+- Mover peça disponível: `ADMINISTRADOR` e `TRIAGEM`.
+- Registrar venda: `ADMINISTRADOR` e `ATENDENTE`. Descontos são exclusivos do administrador,
+  tanto em `itens[].precoNegociado` quanto em `total`. O preço original vem do banco.
+  Atendente deve manter o preço integral; triagem não vende. Recusas retornam 403 antes
+  de criar cliente, venda, itens, recebimento ou baixar estoque.
+- `GET /api/relatorios` e `GET /api/vendas` **sem** `clienteId`: somente administrador.
+- `GET /api/vendas` **com** `clienteId`: os três perfis; a consulta retorna somente
+  as vendas daquele cliente, inclusive arquivado. UUID inexistente retorna lista vazia.
+
+Para uma peça cadastrada por R$ 30,00, atendente pode vender por R$ 30,00.
+Enviar `precoNegociado: 29.99` ou manter o item em R$ 30,00 e enviar `total: 29.99`
+retorna 403. Administrador pode conceder ambos os descontos, respeitando os limites monetários.
+
+## Contatos exclusivos
+
+Telefone e e-mail informado pertencem a um único cliente, inclusive arquivado.
+O telefone é comparado apenas pelos dígitos; e-mail ignora maiúsculas e espaços nas extremidades.
+E-mail vazio (ou somente espaços, normalizado para vazio) pode existir em vários cadastros.
+O próprio cliente pode manter seus contatos em uma atualização.
+
+Vale para `POST /api/clientes`, `PUT /api/clientes/{id}` e `POST /api/vendas` com
+`novoCliente`. Duplicidades retornam 409 com `detail` identificando "Telefone" ou "E-mail".
+Se ambos conflitam, o primeiro conflito detectado pelo banco é informado.
+Uma venda recusada por duplicidade não grava cliente, venda, itens ou recebimento nem altera estoque.
+Índices únicos no PostgreSQL também protegem cadastros concorrentes.
+
+Antes de iniciar esta versão sobre um banco existente, execute
+[`scripts/check_customer_duplicates.sql`](scripts/check_customer_duplicates.sql) e revise os
+resultados com o administrador. A V2 não mescla nem exclui clientes; duplicidades impedem a migração.
+
 ## Entradas
 
 Os campos são definidos no OpenAPI. Campos obrigatórios de texto opcional devem ser enviados
@@ -57,6 +91,8 @@ O campo `precoNegociado` em cada item é opcional: ausente, usa o preço do banc
 O `total` também é opcional: ausente, usa a soma dos preços negociados.
 Gere uma chave UUID no cabeçalho `Idempotency-Key` e mantenha-a ao repetir a mesma solicitação
 depois de uma falha de conexão.
+Um reenvio idêntico já concluído retorna a venda existente, sem conceder um novo desconto
+nem repetir gravações. A conta ainda deve estar ativa e autorizada a vender.
 
 ## Saídas
 
@@ -106,5 +142,6 @@ Formato `application/problem+json`, com pelo menos `status` e `detail`.
 | 429 | Limite de tentativas de login |
 | 500 | Falha interna; guarde a referência retornada |
 
-Ao receber 409 na venda, consulte novamente a disponibilidade das peças.
+Ao receber 409 na venda, leia `detail`: pode haver conflito de contato, disponibilidade
+da peça ou chave de reenvio.
 Não troque a chave de reenvio automaticamente: a primeira solicitação pode ter sido concluída.
