@@ -1,0 +1,42 @@
+services:
+  # API Spring Boot (Render nao tem runtime nativo de Java: usa Docker)
+  - type: web
+    name: brecho-api
+    runtime: docker
+    plan: free
+    region: oregon
+    rootDir: backend
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /health
+    envVars:
+      # Neon: jdbc:postgresql://<host>/<db>?sslmode=require
+      - key: DB_URL
+        sync: false
+      - key: DB_USER
+        sync: false
+      - key: DB_PASSWORD
+        sync: false
+      # URL publica do site estatico, ex. https://brecho-web.onrender.com
+      - key: FRONTEND_ORIGIN
+        sync: false
+      # Primeiro administrador; criado apenas se a tabela de identidades estiver vazia
+      - key: BOOTSTRAP_USERNAME
+        sync: false
+      - key: BOOTSTRAP_PASSWORD
+        sync: false
+
+  # Frontend React/Vite
+  - type: web
+    name: brecho-web
+    runtime: static
+    rootDir: frontend
+    buildCommand: npm ci && npm run build
+    staticPublishPath: dist
+    envVars:
+      # URL publica da API, ex. https://brecho-api.onrender.com
+      - key: VITE_API_BASE
+        sync: false
+    routes:
+      - type: rewrite
+        source: /*
+        destination: /index.html

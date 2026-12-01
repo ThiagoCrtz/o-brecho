@@ -3,6 +3,9 @@ export interface Actor { id: string; nome: string; role: Role }
 export class ApiError extends Error {
   constructor(public status: number, message: string) { super(message) }
 }
+// Vazio em desenvolvimento (o proxy do Vite encaminha /api para localhost:8080).
+// Em producao, defina VITE_API_BASE com a URL publica da API.
+const base = (import.meta.env.VITE_API_BASE ?? '').replace(/\/+$/, '')
 let token = ''
 let onExpired = () => {}
 export function configureSession(value: string, expired: () => void) { token = value; onExpired = expired }
@@ -13,7 +16,7 @@ export async function api<T>(path: string, method = 'GET', body?: unknown, key?:
   if(key) headers['Idempotency-Key'] = key
   let response: Response
   try {
-    response = await fetch('/api' + path, {method, headers, body:body === undefined ? undefined : JSON.stringify(body), signal:AbortSignal.timeout(20000)})
+    response = await fetch(base + '/api' + path, {method, headers, body:body === undefined ? undefined : JSON.stringify(body), signal:AbortSignal.timeout(20000)})
   } catch {
     throw new ApiError(0, 'Não foi possível confirmar a resposta. Confira a conexão e tente novamente. Na venda, confirme novamente a mesma venda: a chave de proteção será mantida para evitar duplicação.')
   }
