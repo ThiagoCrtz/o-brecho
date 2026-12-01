@@ -1,7 +1,7 @@
 # Backend do O-BRECHÓ
 
 API Java 17 + Spring Boot 3.5.16, Spring Security, JDBC e PostgreSQL.
-O frontend integrado utiliza esta API. O script iniciar.ps1 empacota as telas no JAR para a apresentação.
+Pasta independente do front-end. O front-end continua demonstrativo, sem conexão com esta API.
 Não há importação automática de dados ou senhas do navegador.
 
 ## Executar os testes
@@ -143,7 +143,7 @@ A emissão de sessão verifica novamente a senha e a conta sob bloqueio, para n�
 uma senha antiga durante uma redefinição simultânea.
 
 A API não usa cookies nem HTTP Basic. Por isso não usa proteção CSRF baseada em cookie.
-O frontend integrado mantém o token em memória e solicita login novamente quando expira.
+Ao integrar o front-end, mantenha o token em memória e solicite login novamente quando expirar.
 Se o transporte for alterado para cookies, a proteção CSRF precisa ser habilitada.
 
 CORS aceita somente a origem configurada em `FRONTEND_ORIGIN` (inclusive protocolo e porta).
@@ -183,7 +183,7 @@ Sessões e limites de login ficam no banco, permitindo mais de uma instância da
 
 Veja [API.md](API.md), [openapi.json](openapi.json) e [requests.http](requests.http).
 A API usa UUIDs; os identificadores numéricos do protótipo não são reutilizados.
-O frontend integrado utiliza UUIDs e campos do contrato HTTP, sem persistência operacional no navegador.
+A futura integração precisará adaptar os nomes dos campos e substituir o armazenamento local.
 
 ## Validação e limites desta entrega
 
@@ -194,8 +194,7 @@ recusas sem gravações, histórico filtrado e a permissão de movimentação da
 Foram executados com PostgreSQL 18.3 e servidor Spring Boot real, além dos testes via MockMvc.
 O comando `mvn verify` produz o JAR e verifica a formatação.
 
-Em 30/11/2026 houve integração com o frontend e teste do fluxo pelo navegador; veja ../VALIDACAO-INTEGRADA.md.
-Não houve migração de dados reais, implantação pública,
+Não houve integração com o front-end, migração de dados reais, implantação em servidor,
 teste de carga ou auditoria externa de segurança. Nenhum teste comprova ausência de todos os defeitos.
 O pacote externo de contatos não pôde ser obtido pelo link fornecido; esta implementação segue
 a especificação recebida, sem comparação com o ZIP. A V2 foi validada no PostgreSQL temporário

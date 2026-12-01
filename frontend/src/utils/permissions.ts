@@ -5,5 +5,5 @@ export function isGestor(usuario: Funcionario | null): boolean {
 }
 
 export function podeAprovarTriagem(usuario: Funcionario | null): boolean {
-  return isGestor(usuario) || usuario?.cargo.trim().toLowerCase() === 'responsável pela triagem'
+  return isGestor(usuario)
 }

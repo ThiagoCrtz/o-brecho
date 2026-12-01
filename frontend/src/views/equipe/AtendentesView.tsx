@@ -29,7 +29,7 @@ export const AtendentesView: React.FC = () => {
   const [senhaHash, setSenhaHash] = useState('')
   const [erroForm, setErroForm] = useState('')
 
-  const handleNovo = () => {
+  const handleNovo = async () => {
     setAtendenteEmEdicao(null)
     setNome('')
     setCargo('Atendente')
@@ -40,7 +40,7 @@ export const AtendentesView: React.FC = () => {
     setModalFormAberto(true)
   }
 
-  const handleEditar = (a: Funcionario) => {
+  const handleEditar = async (a: Funcionario) => {
     setAtendenteEmEdicao(a)
     setNome(a.nome)
     setCargo(a.cargo)
@@ -51,7 +51,7 @@ export const AtendentesView: React.FC = () => {
     setModalFormAberto(true)
   }
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     setErroForm('')
 
@@ -81,13 +81,13 @@ export const AtendentesView: React.FC = () => {
     }
 
     if (atendenteEmEdicao) {
-      const res = atualizarAtendente(atendenteEmEdicao.id, dados)
+      const res = await atualizarAtendente(atendenteEmEdicao.id, dados)
       if (!res.success) {
         setErroForm(res.message || 'Não foi possível salvar.')
         return
       }
     } else {
-      const res = cadastrarAtendente(dados)
+      const res = await cadastrarAtendente(dados)
       if (!res.success) {
         setErroForm(res.message || 'Não foi possível cadastrar.')
         return
@@ -189,8 +189,8 @@ export const AtendentesView: React.FC = () => {
               <button
                 type="button"
                 className="btn danger"
-                onClick={() => {
-                  const resultado = excluirAtendente(atendenteParaExcluir.id)
+                onClick={async () => {
+                  const resultado = await excluirAtendente(atendenteParaExcluir.id)
                   if (!resultado.success) mostrarNotificacao(resultado.message || 'Não foi possível remover.', 'erro')
                   setAtendenteParaExcluir(null)
                 }}

@@ -32,7 +32,7 @@ export const ClientesView: React.FC = () => {
     })
   }, [clientes, busca])
 
-  const handleNovoCliente = () => {
+  const handleNovoCliente = async () => {
     setClienteEmEdicao(null)
     setNome('')
     setTelefone('')
@@ -42,7 +42,7 @@ export const ClientesView: React.FC = () => {
     setModalFormAberto(true)
   }
 
-  const handleEditarCliente = (c: Cliente, e: React.MouseEvent) => {
+  const handleEditarCliente = async (c: Cliente, e: React.MouseEvent) => {
     e.stopPropagation()
     setClienteEmEdicao(c)
     setNome(c.nome)
@@ -53,7 +53,7 @@ export const ClientesView: React.FC = () => {
     setModalFormAberto(true)
   }
 
-  const handleSubmitForm = (e: React.FormEvent) => {
+  const handleSubmitForm = async (e: React.FormEvent) => {
     e.preventDefault()
     setErroForm('')
 
@@ -80,9 +80,9 @@ export const ClientesView: React.FC = () => {
     }
 
     if (clienteEmEdicao) {
-      if (!atualizarCliente(clienteEmEdicao.id, dadosCliente)) { setErroForm('Confira os dados antes de salvar.'); return }
+      if (!await atualizarCliente(clienteEmEdicao.id, dadosCliente)) { setErroForm('Confira os dados antes de salvar.'); return }
     } else {
-      if (!cadastrarCliente(dadosCliente)) { setErroForm('Confira os dados antes de salvar.'); return }
+      if (!await cadastrarCliente(dadosCliente)) { setErroForm('Confira os dados antes de salvar.'); return }
     }
 
     setModalFormAberto(false)
@@ -279,8 +279,8 @@ export const ClientesView: React.FC = () => {
               <button
                 type="button"
                 className="btn danger"
-                onClick={() => {
-                  excluirCliente(clienteParaExcluir.id)
+                onClick={async () => {
+                  await excluirCliente(clienteParaExcluir.id)
                   setClienteParaExcluir(null)
                 }}
               >

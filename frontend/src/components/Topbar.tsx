@@ -1,6 +1,7 @@
 import React from 'react'
 import { useBrecho } from '../context/BrechoContext'
 import { PaginaApp } from '../types'
+import { isGestor } from '../utils/permissions'
 
 export const Topbar: React.FC = () => {
   const { usuarioLogado, logout, paginaAtual, go, triagens, carrinhoIds } = useBrecho()
@@ -22,7 +23,11 @@ export const Topbar: React.FC = () => {
     </button>
     <p className="nav-caption">Dia a dia do brechó</p>
     <nav className="nav" aria-label="Menu principal">
-      {links.map(link => {
+      {links.filter(link => {
+        if (['relatorios', 'atendentes'].includes(link.pagina)) return isGestor(usuarioLogado)
+        if (link.pagina === 'nova-venda') return !/triagem/i.test(usuarioLogado.cargo)
+        return true
+      }).map(link => {
         const ativo = paginaAtual === link.pagina || (link.pagina === 'clientes' && paginaAtual === 'cliente-detalhe') || (link.pagina === 'triagem' && paginaAtual === 'cadastro-produto')
         return <button key={link.pagina} className={ativo ? 'active' : ''} onClick={() => go(link.pagina)} aria-current={ativo ? 'page' : undefined}>
           <span className="nav-number" aria-hidden="true">{link.numero}</span><span>{link.nome}</span>

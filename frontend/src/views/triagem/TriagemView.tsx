@@ -97,7 +97,7 @@ export const TriagemView: React.FC = () => {
     setModalDoacaoAberto(true)
   }
 
-  const handleSalvarDoacao = (e: React.FormEvent) => {
+  const handleSalvarDoacao = async (e: React.FormEvent) => {
     e.preventDefault()
     setErroDoacao('')
 
@@ -120,7 +120,7 @@ export const TriagemView: React.FC = () => {
       descricao: obsDoacao.trim()
     }
 
-    const sucesso = receberDoacao({
+    const sucesso = await receberDoacao({
       data_recebimento: todayLocal(),
       origem: origemFinal,
       observacao: obsDoacao.trim(),
@@ -140,7 +140,7 @@ export const TriagemView: React.FC = () => {
     setErroAprovacao('')
   }
 
-  const handleConfirmarAprovacao = (e: React.FormEvent) => {
+  const handleConfirmarAprovacao = async (e: React.FormEvent) => {
     e.preventDefault()
     if (!itemAvaliar) return
 
@@ -150,7 +150,7 @@ export const TriagemView: React.FC = () => {
       return
     }
 
-    const sucesso = aprovarTriagem({
+    const sucesso = await aprovarTriagem({
       triagem_id: itemAvaliar.triagem.id,
       categoria_id: categoriaIdTriagem,
       preco: precoNum,
@@ -171,7 +171,7 @@ export const TriagemView: React.FC = () => {
     setErroReprovacao('')
   }
 
-  const handleConfirmarReprovacao = (e: React.FormEvent) => {
+  const handleConfirmarReprovacao = async (e: React.FormEvent) => {
     e.preventDefault()
     if (!itemReprovar) return
     if (!motivoReprovacao.trim()) {
@@ -179,7 +179,7 @@ export const TriagemView: React.FC = () => {
       return
     }
 
-    if (reprovarTriagem(itemReprovar.triagem.id, motivoReprovacao.trim())) setItemReprovar(null)
+    if (await reprovarTriagem(itemReprovar.triagem.id, motivoReprovacao.trim())) setItemReprovar(null)
     else setErroReprovacao('Não foi possível descartar esta peça. Confira a situação atual.')
   }
 

@@ -12,6 +12,9 @@ export default defineConfig({
   server: {
     port: 5173,
     host: true,
-    proxy: { '/api': { target: process.env.API_PROXY_TARGET || 'http://127.0.0.1:8080', changeOrigin: true } },
+    proxy: { '/api': 'http://localhost:8080' },
+  },
+  preview: {
+    proxy: { '/api': 'http://localhost:8080' },
   }
 })

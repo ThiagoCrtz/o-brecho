@@ -15,7 +15,7 @@ export async function api<T>(path: string, method = 'GET', body?: unknown, key?:
   try {
     response = await fetch('/api' + path, {method, headers, body:body === undefined ? undefined : JSON.stringify(body), signal:AbortSignal.timeout(20000)})
   } catch {
-    throw new ApiError(0, 'Não foi possível confirmar a resposta. Confira a conexão e tente novamente. Na venda, use Reenviar para evitar duplicação.')
+    throw new ApiError(0, 'Não foi possível confirmar a resposta. Confira a conexão e tente novamente. Na venda, confirme novamente a mesma venda: a chave de proteção será mantida para evitar duplicação.')
   }
   if(!response.ok) {
     const problem = await response.json().catch(() => ({}))

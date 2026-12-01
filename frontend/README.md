@@ -1,40 +1,40 @@
-# Frontend integrado
+# Frontend
 
-React, TypeScript e Vite. A entrada App.tsx utiliza IntegratedApp.tsx e services/api.ts.
-As operações usam a API Java e UUIDs, sem gravação operacional no localStorage.
-O token Bearer permanece em memória; recarregar a página exige novo login.
+React 18, TypeScript, Vite 6 e Tailwind CSS. Todos os serviços atuais executam no navegador. Não há API externa nem variáveis de ambiente de forma obrigatória.
 
-## Apresentação
+## Instalação e execução
 
-Execute iniciar.ps1 na raiz do projeto e abra http://localhost:8080.
-O script compila a interface e inclui a distribuição no JAR do Spring Boot.
-As telas e as requisições usam a mesma origem.
+Requer Node.js compatível com Vite 6 (Node 22 recomendado) e npm. Execute nesta pasta:
 
-## Desenvolvimento separado
+```bash
+npm ci
+npm run dev
+```
 
-Na pasta frontend, execute npm ci e npm run dev.
-O Vite usa a porta 5173 e encaminha /api para http://127.0.0.1:8080.
-Defina API_PROXY_TARGET no ambiente antes de iniciar o Vite para usar outra API.
-Não coloque senhas ou tokens na configuração do frontend.
+Servidor na porta 5173. Para gerar e visualizar a distribuição:
 
-Para conferir: npm run typecheck e npm run build.
-npm run preview serve o build localmente; o backend deve continuar em execução.
-Para entrega, prefira o JAR construído por iniciar.ps1.
+```bash
+npm run build
+npm run preview
+```
 
-## Telas
+O build usa Vite. Checagem de tipos separada: `npx tsc --noEmit`.
 
-Login, início, recebimento/triagem, estoque/localização, clientes e histórico,
-venda/recebimento/comprovante, caixa/relatórios, categorias, equipe e auditoria.
-Administrador decide triagem, concede desconto e consulta caixa.
-Atendente vende pelo preço integral; triagem pode mover peças disponíveis.
+## Demonstração e persistência
 
-Arquivamento de cliente preserva o histórico. Contatos duplicados são recusados pelo servidor.
-Listas possuem paginação. Erros são apresentados sem confirmar gravações que falharam.
-Quando a resposta da venda é perdida, o reenvio usa o mesmo corpo e Idempotency-Key.
-Mantenha a tela aberta até confirmar o resultado.
+Usuários `admin`, `atendente` e `clara`, senha `123456`. Acesso demonstrativo, sem autenticação de servidor. Dados iniciais em `src/data/mockData.ts`. Persistência na chave `ang_brecho_strict_der_v1` do localStorage. Limpar essa chave descarta as alterações locais e reinicia os dados.
 
-## Histórico do código
+## Estrutura
 
-As pastas antigas de contexto, modelos, repositórios e views preservam o protótipo anterior,
-mas não são utilizadas pela entrada atual. Os testes legados não validam a integração.
-Consulte ../VALIDACAO-INTEGRADA.md para os resultados e ../APRESENTACAO.md para execução.
+| Pasta em src/ | Responsabilidade |
+|---|---|
+| models, types | Entidades e tipos |
+| repositories | Persistência local |
+| services | Autenticação demonstrativa, triagem e vendas |
+| context, hooks | Estado compartilhado |
+| components | Layout, login e feedback |
+| views | Início, triagem, produtos, vendas, clientes e equipe |
+| utils | Validação e formatação |
+| data | Dados iniciais e schema herdado |
+
+Veja [arquitetura](../docs/arquitetura/README.md), [SQL](../data/README.md) e [testes](../docs/testes/README.md).

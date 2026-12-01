@@ -11,15 +11,9 @@ import {
   Pagamento,
   PaginaApp
 } from '../types'
-import {
-  BrechoRepository,
-  gerarSenhaHash
-} from '../repositories'
-import { AuthService, TriagemService, VendaService } from '../services'
-
-import { todayLocal } from '../utils/formatters'
-import { isGestor, podeAprovarTriagem } from '../utils/permissions'
-import { validatePhone, validateEmail } from '../utils/validators'
+import { isGestor } from '../utils/permissions'
+import { api, configureSession, ApiError } from '../services/api'
+import { emptyStore, loadStore, loadSales, localId, serverId, roleCode, staffRow, conditionCode } from '../services/serverStore'
 
 export interface NovaPecaDoacaoInput {
   nome: string
@@ -54,7 +48,7 @@ export interface ResumoVendaConcluida {
 
 interface BrechoContextType {
   usuarioLogado: Funcionario | null
-  login: (usuario: string, senha: string) => { success: boolean; error?: string }
+  login: (usuario: string, senha: string) => Promise<{ success: boolean; error?: string }>
   logout: () => void
   paginaAtual: PaginaApp
   go: (pagina: PaginaApp) => void
@@ -87,7 +81,7 @@ interface BrechoContextType {
     observacao: string
     funcionario_id: number
     pecas: NovaPecaDoacaoInput[]
-  }) => boolean
+  }) => Promise<boolean>
   aprovarTriagem: (dados: {
     triagem_id: number
     categoria_id: number
@@ -97,9 +91,9 @@ interface BrechoContextType {
     estado: string
     localizacao: string
     observacao: string
-  }) => boolean
-  reprovarTriagem: (triagem_id: number, observacao: string) => boolean
-  reavaliarTriagem: (triagem_id: number) => boolean
+  }) => Promise<boolean>
+  reprovarTriagem: (triagem_id: number, observacao: string) => Promise<boolean>
+  reavaliarTriagem: (triagem_id: number) => Promise<boolean>
   excluirTriagem: (triagem_id: number) => boolean
 
   // Operações de VENDA + ITEM_VENDA + PAGAMENTO
@@ -135,38 +129,31 @@ interface BrechoContextType {
   abrirVenda: (produtoId: number) => void
   adicionarItemVenda: (produtoId: number) => void
   removerItemCarrinho: (produtoId: number) => void
-  finalizarVenda: () => boolean
+  finalizarVenda: () => Promise<boolean>
 
   // Operações de CLIENTE
   clienteSelecionado: Cliente | null
   abrirCliente: (id: number) => void
-  cadastrarCliente: (dados: Omit<Cliente, 'id'>) => boolean
-  atualizarCliente: (id: number, dados: Omit<Cliente, 'id'>) => boolean
-  excluirCliente: (id: number) => boolean
+  cadastrarCliente: (dados: Omit<Cliente, 'id'>) => Promise<boolean>
+  atualizarCliente: (id: number, dados: Omit<Cliente, 'id'>) => Promise<boolean>
+  excluirCliente: (id: number) => Promise<boolean>
 
   // Operações de FUNCIONARIO
-  cadastrarAtendente: (dados: Omit<Funcionario, 'id'>) => { success: boolean; message?: string }
-  atualizarAtendente: (id: number, dados: Omit<Funcionario, 'id'>) => { success: boolean; message?: string }
-  excluirAtendente: (id: number) => { success: boolean; message?: string }
+  cadastrarAtendente: (dados: Omit<Funcionario, 'id'>) => Promise<{ success: boolean; message?: string }>
+  atualizarAtendente: (id: number, dados: Omit<Funcionario, 'id'>) => Promise<{ success: boolean; message?: string }>
+  excluirAtendente: (id: number) => Promise<{ success: boolean; message?: string }>
 }
 
 const BrechoContext = createContext<BrechoContextType | undefined>(undefined)
 
 export const BrechoProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [bancoInicial] = useState(() => BrechoRepository.carregarBanco())
+  const [bancoInicial] = useState(() => emptyStore())
   const vendaEmProcessamento = useRef(false)
 
-  const [usuarioLogado, setUsuarioLogado] = useState<Funcionario | null>(() => {
-    const salvo = localStorage.getItem('brecho_usuario_strict_v1')
-    try {
-      const id = salvo ? JSON.parse(salvo).id : null
-      return bancoInicial.FUNCIONARIO.find(f => f.id === id) || null
-    } catch { return null }
-  })
-
+  const [usuarioLogado, setUsuarioLogado] = useState<Funcionario | null>(null)
   const [paginaAtual, setPaginaAtual] = useState<PaginaApp>('inicio')
 
-  const [categorias] = useState<Categoria[]>(bancoInicial.CATEGORIA)
+  const [categorias, setCategorias] = useState<Categoria[]>(bancoInicial.CATEGORIA)
   const [doacoes, setDoacoes] = useState<Doacao[]>(bancoInicial.DOACAO)
   const [produtos, setProdutos] = useState<Produto[]>(bancoInicial.PRODUTO)
   const [triagens, setTriagens] = useState<Triagem[]>(bancoInicial.TRIAGEM)
@@ -212,27 +199,37 @@ export const BrechoProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     setResumoUltimaVenda(null)
   }
 
+  const mutationBusy = useRef(false)
+  const pendingSale = useRef<{key:string;body:any}|null>(null)
+  const refresh = async (user = usuarioLogado) => {
+    if (!user) return
+    const data = await loadStore(isGestor(user))
+    setCategorias(data.CATEGORIA);setClientes(data.CLIENTE);setProdutos(data.PRODUTO)
+    setDoacoes(data.DOACAO);setTriagens(data.TRIAGEM);setAtendentes(data.FUNCIONARIO.length?data.FUNCIONARIO:[user])
+    setVendas(data.VENDA);setItensVenda(data.ITEM_VENDA);setPagamentos(data.PAGAMENTO)
+  }
+  const mutate = async (work:()=>Promise<unknown>):Promise<boolean> => {
+    if(mutationBusy.current)return false
+    mutationBusy.current=true
+    try { await work(); mostrarNotificacao('Registro salvo no banco.'); try {await refresh()} catch(e){mostrarNotificacao('Salvo, mas não foi possível atualizar a lista.','aviso')} return true }
+    catch(e){mostrarNotificacao(e instanceof Error?e.message:'Não foi possível salvar.','erro');return false}
+    finally{mutationBusy.current=false}
+  }
   useEffect(() => {
-    if (usuarioLogado) {
-      localStorage.setItem('brecho_usuario_strict_v1', JSON.stringify({ id: usuarioLogado.id }))
-    } else {
-      localStorage.removeItem('brecho_usuario_strict_v1')
+    if (!usuarioLogado) return
+    const update = async () => {
+      try {
+        if (paginaAtual === 'cliente-detalhe' && clienteSelecionado) {
+          const data = await loadSales(clienteSelecionado.id)
+          setVendas(data.VENDA); setItensVenda(data.ITEM_VENDA); setPagamentos(data.PAGAMENTO)
+        } else {
+          await refresh()
+        }
+      } catch (e) { mostrarNotificacao(e instanceof Error ? e.message : 'Não foi possível atualizar.', 'erro') }
     }
-  }, [usuarioLogado])
-
-  useEffect(() => {
-    BrechoRepository.salvarBanco({
-      CLIENTE: clientes,
-      FUNCIONARIO: atendentes,
-      CATEGORIA: categorias,
-      DOACAO: doacoes,
-      PRODUTO: produtos,
-      TRIAGEM: triagens,
-      VENDA: vendas,
-      ITEM_VENDA: itensVenda,
-      PAGAMENTO: pagamentos
-    })
-  }, [clientes, atendentes, categorias, doacoes, produtos, triagens, vendas, itensVenda, pagamentos])
+    window.addEventListener('focus', update)
+    return () => window.removeEventListener('focus', update)
+  }, [usuarioLogado, paginaAtual, clienteSelecionado])
 
   const obterNomeCategoria = (categoria_id: number | null): string => {
     if (categoria_id === null) return 'Sem categoria'
@@ -240,17 +237,13 @@ export const BrechoProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     return c ? c.nome : 'Sem categoria'
   }
 
-  const login = (u: string, s: string): { success: boolean; error?: string } => {
-    const resultado = AuthService.autenticar(atendentes, u, s)
-    if (resultado.success && resultado.funcionario) {
-      setUsuarioLogado(resultado.funcionario)
-      setPaginaAtual('inicio')
-      return { success: true }
-    }
-    return { success: false, error: resultado.error }
+  const login = async (u:string,s:string) => {
+    try {const response=await api<any>('/auth/login','POST',{usuario:u,senha:s});configureSession(response.token,()=>{setUsuarioLogado(null);configureSession('',()=>{})});const user=staffRow(response.usuario);await refresh(user);setUsuarioLogado(user);setPaginaAtual('inicio');return {success:true}}
+    catch(e){configureSession('',()=>{});return {success:false,error:e instanceof Error?e.message:'Falha ao entrar.'}}
   }
 
   const logout = () => {
+    void api('/auth/logout','POST').catch(()=>{});configureSession('',()=>{});pendingSale.current=null
     setUsuarioLogado(null)
     setPaginaAtual('inicio')
     setCarrinhoIds([])
@@ -264,188 +257,31 @@ export const BrechoProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   }
 
   const go = (pag: PaginaApp) => {
+    if ((pag === 'relatorios' || pag === 'atendentes') && !isGestor(usuarioLogado)) {
+      mostrarNotificacao('Esta área é exclusiva do administrador.', 'aviso')
+      return
+    }
+    if (pag === 'nova-venda' && /triagem/i.test(usuarioLogado?.cargo || '')) {
+      mostrarNotificacao('Vendas são registradas pelo atendente ou administrador.', 'aviso')
+      return
+    }
+    if ((pag === 'relatorios' || pag === 'inicio') && isGestor(usuarioLogado)) {
+      void refresh().catch(e => mostrarNotificacao(e.message, 'erro'))
+    }
     setPaginaAtual(pag)
     window.scrollTo(0, 0)
   }
 
   // 1. DOACAO + PRODUTO + TRIAGEM
-  const receberDoacao = (dados: {
-    data_recebimento: string
-    origem: string
-    observacao: string
-    funcionario_id: number
-    pecas: NovaPecaDoacaoInput[]
-  }): boolean => {
-    if (!usuarioLogado || !dados.origem.trim() || !dados.data_recebimento || dados.pecas.length === 0 || dados.pecas.some(p => !p.nome.trim())) return false
+  const receberDoacao = (dados:any) => mutate(()=>api('/doacoes','POST',{origem:dados.origem,observacao:dados.observacao,pecas:dados.pecas.map((p:any)=>({...p,estado:conditionCode(p.estado)}))}))
 
-    const { novaDoacao, novosProdutos, novasTriagens } =
-      TriagemService.criarRegistrosDoacao(dados)
+  const aprovarTriagem = (d:any) => mutate(()=>api('/triagens/'+serverId(d.triagem_id)+'/aprovar','POST',{categoriaId:serverId(d.categoria_id),preco:d.preco,localizacao:d.localizacao,observacao:d.observacao}))
 
-    setDoacoes(prev => [novaDoacao, ...prev])
-    setProdutos(prev => [...novosProdutos, ...prev])
-    setTriagens(prev => [...novasTriagens, ...prev])
-    mostrarNotificacao(
-      'Doação anotada na triagem!',
-      'sucesso',
-      `${dados.pecas[0]?.nome || 'Peça'} foi enviada para avaliação.`
-    )
-    return true
-  }
+  const reprovarTriagem = (id:number,observacao:string) => mutate(()=>api('/triagens/'+serverId(id)+'/descartar','POST',{observacao}))
 
-  const aprovarTriagem = (dados: {
-    triagem_id: number
-    categoria_id: number
-    preco: number
-    tamanho: string
-    marca: string
-    estado: string
-    localizacao: string
-    observacao: string
-  }): boolean => {
-    if (!podeAprovarTriagem(usuarioLogado)) { mostrarNotificacao('A aprovação é feita por um gestor ou responsável pela triagem.', 'erro'); return false }
-    const triagemAtual = triagens.find(t => t.id === dados.triagem_id)
-    if (!triagemAtual || triagemAtual.status !== 'Pendente' || !categorias.some(c => c.id === dados.categoria_id) || !Number.isFinite(dados.preco) || dados.preco <= 0) return false
+  const reavaliarTriagem = (id:number) => mutate(()=>api('/triagens/'+serverId(id)+'/reavaliar','POST',{observacao:'Solicitada nova avaliação pela equipe.'}))
 
-    const prodAlvo = produtos.find(p => p.id === triagemAtual.produto_id)
-    if (!prodAlvo || prodAlvo.status !== 'aguardando_triagem') return false
-    const hoje = todayLocal()
-    const funcId = usuarioLogado?.id || triagemAtual.funcionario_id
-
-    setTriagens(prev =>
-      prev.map(t =>
-        t.id === dados.triagem_id
-          ? {
-              ...t,
-              funcionario_id: funcId,
-              data_triagem: hoje,
-              status: 'Aprovado',
-              observacao: dados.observacao.trim() || 'Aprovado para venda'
-            }
-          : t
-      )
-    )
-
-    setProdutos(prev =>
-      prev.map(p =>
-        p.id === triagemAtual.produto_id
-          ? {
-              ...p,
-              categoria_id: dados.categoria_id,
-              preco: dados.preco,
-              tamanho: dados.tamanho.trim() || p.tamanho,
-              marca: dados.marca.trim() || p.marca,
-              estado: dados.estado,
-              localizacao: dados.localizacao.trim() || 'Loja',
-              status: 'disponivel'
-            }
-          : p
-      )
-    )
-
-    mostrarNotificacao(
-      'Peça aprovada e enviada para a loja!',
-      'sucesso',
-      `${prodAlvo?.nome || 'Peça'} disponível por R$ ${dados.preco.toFixed(2).replace('.', ',')}.`
-    )
-    return true
-  }
-
-  const reprovarTriagem = (triagem_id: number, observacao: string): boolean => {
-    if (!usuarioLogado || !observacao.trim()) return false
-    const triagemAtual = triagens.find(t => t.id === triagem_id)
-    if (!triagemAtual || triagemAtual.status !== 'Pendente') return false
-
-    const prodAlvo = produtos.find(p => p.id === triagemAtual.produto_id)
-    if (!prodAlvo || prodAlvo.status !== 'aguardando_triagem') return false
-    const hoje = todayLocal()
-    const funcId = usuarioLogado?.id || triagemAtual.funcionario_id
-
-    setTriagens(prev =>
-      prev.map(t =>
-        t.id === triagem_id
-          ? {
-              ...t,
-              funcionario_id: funcId,
-              data_triagem: hoje,
-              status: 'Reprovado',
-              observacao: observacao.trim()
-            }
-          : t
-      )
-    )
-
-    setProdutos(prev =>
-      prev.map(p =>
-        p.id === triagemAtual.produto_id
-          ? {
-              ...p,
-              status: 'reprovado',
-              localizacao: 'Descarte'
-            }
-          : p
-      )
-    )
-
-    mostrarNotificacao(
-      'Peça descartada na triagem',
-      'aviso',
-      `${prodAlvo?.nome || 'Peça'} foi marcada como descartada.`
-    )
-    return true
-  }
-
-  const reavaliarTriagem = (triagem_id: number): boolean => {
-    if (!usuarioLogado) return false
-    const triagemAtual = triagens.find(t => t.id === triagem_id)
-    if (!triagemAtual || triagemAtual.status !== 'Reprovado') return false
-
-    const prodAlvo = produtos.find(p => p.id === triagemAtual.produto_id)
-    const hoje = todayLocal()
-
-    setTriagens(prev =>
-      prev.map(t =>
-        t.id === triagem_id
-          ? {
-              ...t,
-              data_triagem: hoje,
-              status: 'Pendente',
-              observacao: 'Em nova avaliação'
-            }
-          : t
-      )
-    )
-
-    setProdutos(prev =>
-      prev.map(p =>
-        p.id === triagemAtual.produto_id
-          ? {
-              ...p,
-              status: 'aguardando_triagem',
-              localizacao: 'Mesa de Triagem'
-            }
-          : p
-      )
-    )
-
-    mostrarNotificacao(
-      'Peça devolvida para avaliação',
-      'sucesso',
-      `${prodAlvo?.nome || 'Peça'} voltou para a fila de triagem.`
-    )
-    return true
-  }
-
-  const excluirTriagem = (triagem_id: number): boolean => {
-    if (!isGestor(usuarioLogado)) return false
-    const triagemAtual = triagens.find(t => t.id === triagem_id)
-    if (!triagemAtual) return false
-
-    if (itensVenda.some(i => i.produto_id === triagemAtual.produto_id)) { mostrarNotificacao('Esta peça faz parte de uma venda e deve permanecer no histórico.', 'erro'); return false }
-    setTriagens(prev => prev.filter(t => t.id !== triagem_id))
-    setProdutos(prev => prev.filter(p => p.id !== triagemAtual.produto_id))
-    mostrarNotificacao('Registro removido da triagem', 'aviso')
-    return true
-  }
+  const excluirTriagem = (id:number) => {mostrarNotificacao('Use Descartar para manter o histórico da peça.','aviso');return false}
 
   const cadastrarProduto = (dados: {
     categoria_id: number
@@ -515,247 +351,40 @@ export const BrechoProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     setValorFinalNegociado(null)
   }
 
-  const finalizarVenda = (): boolean => {
-    const pecasCarrinho = produtos.filter(
-      p => carrinhoIds.includes(p.id) && p.status === 'disponivel'
-    )
-    if (vendaEmProcessamento.current || !usuarioLogado) return false
-    if (!pecasCarrinho.length || pecasCarrinho.length !== carrinhoIds.length) { mostrarNotificacao('Confira as peças da venda.', 'erro', 'Uma peça não está mais disponível. Retire-a antes de continuar.'); return false }
-    if (!['Pix', 'Dinheiro', 'Cartão'].includes(formaPagamento)) return false
-
-    let clienteFinalId = clienteSelecionadoId
-    let nomeClienteVenda = 'Cliente'
-    let novoClienteAvulso: Cliente | null = null
-
-    if (modoClienteAtual === 'cadastrado') {
-      if (!clienteFinalId) return false
-      const cliEncontrado = clientes.find(c => c.id === clienteFinalId)
-      if (!cliEncontrado) return false
-      nomeClienteVenda = cliEncontrado.nome
-    } else {
-      const nome = clienteAvulsoNome.trim()
-      const telefone = clienteAvulsoNumero.trim()
-      if (!nome || !validatePhone(telefone)) return false
-
-      const novoCliId = Date.now() - 10
-      const novoCliente: Cliente = {
-        id: novoCliId,
-        nome,
-        telefone,
-        email: '',
-        observacoes: ''
-      }
-      novoClienteAvulso = novoCliente
-      clienteFinalId = novoCliId
-      nomeClienteVenda = nome
+  const finalizarVenda = async ():Promise<boolean> => {
+    if(!usuarioLogado||!carrinhoIds.length)return false
+    if(!pendingSale.current){
+      const body:any={itens:carrinhoIds.map(id=>({produtoId:serverId(id),precoNegociado:precosNegociados[id]})),pagamento:({Pix:'PIX',Dinheiro:'DINHEIRO','Cartão':'CARTAO'} as any)[formaPagamento]}
+      if(modoClienteAtual==='cadastrado'){if(!clienteSelecionadoId)return false;body.clienteId=serverId(clienteSelecionadoId)}
+      else body.novoCliente={nome:clienteAvulsoNome,telefone:clienteAvulsoNumero,email:'',observacoes:''}
+      if(valorFinalNegociado!==null)body.total=valorFinalNegociado
+      pendingSale.current={key:crypto.randomUUID(),body}
     }
-
-    const { somaOriginal, total } = VendaService.calcularTotais(
-      pecasCarrinho,
-      precosNegociados,
-      valorFinalNegociado
-    )
-
-    const funcId = usuarioLogado?.id || 2
-    let registros: ReturnType<typeof VendaService.gerarEntidadesVenda>
-    try {
-      registros = VendaService.gerarEntidadesVenda({
-        clienteId: clienteFinalId,
-        funcionarioId: funcId,
-        formaPagamento,
-        pecasCarrinho,
-        precosNegociados,
-        total
-      })
-    } catch (erro) { mostrarNotificacao(erro instanceof Error ? erro.message : 'Não foi possível registrar a venda.', 'erro'); return false }
-    vendaEmProcessamento.current = true
-    const { novaVenda, novosItensVenda, novoPagamento, data, vendaId } = registros
-    if (novoClienteAvulso) setClientes(prev => [novoClienteAvulso!, ...prev])
-
-    // 4. PRODUTO.status = 'vendido'
-    setProdutos(prev =>
-      prev.map(p =>
-        pecasCarrinho.some(item => item.id === p.id)
-          ? { ...p, status: 'vendido', localizacao: 'Vendido' }
-          : p
-      )
-    )
-
-    setVendas(prev => [novaVenda, ...prev])
-    setItensVenda(prev => [...novosItensVenda, ...prev])
-    setPagamentos(prev => [novoPagamento, ...prev])
-
-    setResumoUltimaVenda({
-      vendaId,
-      clienteNome: nomeClienteVenda,
-      atendenteNome: usuarioLogado?.nome || 'Atendente',
-      data,
-      metodoPagamento: formaPagamento,
-      valorTotal: novaVenda.valor_total,
-      somaOriginal,
-      itens: pecasCarrinho.map(p => ({
-        id: p.id,
-        nome: p.nome,
-        precoOriginal: p.preco,
-        precoVendido: novosItensVenda.find(i => i.produto_id === p.id)!.subtotal
-      }))
+    return mutate(async()=>{
+      let result:any
+      try{result=await api<any>('/vendas','POST',pendingSale.current!.body,pendingSale.current!.key)}
+      catch(e){if(e instanceof ApiError&&[400,403,404,409,422].includes(e.status))pendingSale.current=null;throw e}
+      pendingSale.current=null
+      setResumoUltimaVenda({vendaId:localId(result.id),clienteNome:clientes.find(c=>c.id===localId(result.customer_id))?.nome||clienteAvulsoNome,atendenteNome:usuarioLogado.nome,data:result.created_at,metodoPagamento:formaPagamento,valorTotal:Number(result.total),somaOriginal:result.itens.reduce((sum:number,i:any)=>sum+Number(i.original_price),0),itens:result.itens.map((i:any)=>({id:localId(i.product_id),nome:i.name,precoOriginal:Number(i.original_price),precoVendido:Number(i.unit_price)}))})
+      setCarrinhoIds([]);setPrecosNegociados({});setValorFinalNegociado(null);setClienteSelecionadoId(null);go('produtos')
     })
-
-    mostrarNotificacao(
-      'Venda realizada com sucesso!',
-      'sucesso',
-      `Total de R$ ${total.toFixed(2).replace('.', ',')} recebido via ${formaPagamento}.`
-    )
-
-    setCarrinhoIds([])
-    setPrecosNegociados({})
-    setValorFinalNegociado(null)
-    setClienteSelecionadoId(null)
-    setClienteAvulsoNome('')
-    setClienteAvulsoNumero('')
-    go('produtos')
-    return true
   }
 
-  // CLIENTE { id, nome, telefone, email, observacoes }
-  const abrirCliente = (id: number) => {
-    const cli = clientes.find(c => c.id === id) || null
-    if (cli) {
-      setClienteSelecionado(cli)
-      go('cliente-detalhe')
-    }
+  const abrirCliente = (id:number) => {
+    const customer=clientes.find(c=>c.id===id);if(!customer)return
+    void loadSales(id).then(data=>{setVendas(data.VENDA);setItensVenda(data.ITEM_VENDA);setPagamentos(data.PAGAMENTO);setClienteSelecionado(customer);go('cliente-detalhe')}).catch(e=>mostrarNotificacao(e.message,'erro'))
   }
 
-  const cadastrarCliente = (dados: Omit<Cliente, 'id'>): boolean => {
-    if (!dados.nome.trim() || !validatePhone(dados.telefone) || (dados.email.trim() && !validateEmail(dados.email))) return false
-    const novoCliente: Cliente = {
-      id: Date.now(),
-      nome: dados.nome.trim(),
-      telefone: dados.telefone.trim(),
-      email: dados.email.trim(),
-      observacoes: dados.observacoes.trim()
-    }
-    setClientes(prev => [novoCliente, ...prev])
-    mostrarNotificacao(
-      'Cliente cadastrado com sucesso!',
-      'sucesso',
-      `${novoCliente.nome} foi adicionado à lista de clientes.`
-    )
-    return true
-  }
+  const cadastrarCliente = (dados:Omit<Cliente,'id'>) => mutate(()=>api('/clientes','POST',dados))
 
-  const atualizarCliente = (id: number, dados: Omit<Cliente, 'id'>): boolean => {
-    if (!clientes.some(c => c.id === id) || !dados.nome.trim() || !validatePhone(dados.telefone) || (dados.email.trim() && !validateEmail(dados.email))) return false
-    const atualizado: Cliente = {
-      id,
-      nome: dados.nome.trim(),
-      telefone: dados.telefone.trim(),
-      email: dados.email.trim(),
-      observacoes: dados.observacoes.trim()
-    }
-    setClientes(prev => prev.map(c => (c.id === id ? atualizado : c)))
-    if (clienteSelecionado?.id === id) {
-      setClienteSelecionado(atualizado)
-    }
-    mostrarNotificacao(
-      'Dados do cliente atualizados!',
-      'sucesso',
-      `As informações de ${atualizado.nome} foram salvas.`
-    )
-    return true
-  }
+  const atualizarCliente = (id:number,dados:Omit<Cliente,'id'>) => mutate(()=>api('/clientes/'+serverId(id),'PUT',dados))
 
-  const excluirCliente = (id: number): boolean => {
-    if (vendas.some(v => v.cliente_id === id)) { mostrarNotificacao('Este cliente tem compras registradas.', 'erro', 'Você pode editar o cadastro. A exclusão apagaria a identificação no histórico.'); return false }
-    const cli = clientes.find(c => c.id === id)
-    setClientes(prev => prev.filter(c => c.id !== id))
-    if (clienteSelecionado?.id === id) {
-      setClienteSelecionado(null)
-    }
-    mostrarNotificacao(
-      'Cliente apagado',
-      'aviso',
-      cli ? `O cadastro de ${cli.nome} foi removido.` : 'O cadastro foi removido.'
-    )
-    return true
-  }
+  const excluirCliente = (id:number) => mutate(()=>api('/clientes/'+serverId(id)+'/arquivar','POST'))
 
-  // FUNCIONARIO { id, nome, cargo, telefone, usuario, senha_hash }
-  const cadastrarAtendente = (
-    dados: Omit<Funcionario, 'id'>
-  ): { success: boolean; message?: string } => {
-    if (!isGestor(usuarioLogado)) return { success: false, message: 'Somente gestores podem alterar os acessos.' }
-    const userClean = dados.usuario.trim().toLowerCase()
-    if (atendentes.some(a => a.usuario.toLowerCase() === userClean)) {
-      return { success: false, message: 'Já existe um funcionário com este usuário.' }
-    }
-
-    const novo: Funcionario = {
-      id: Date.now(),
-      nome: dados.nome.trim(),
-      cargo: dados.cargo.trim(),
-      telefone: dados.telefone.trim(),
-      usuario: userClean,
-      senha_hash: gerarSenhaHash(dados.senha_hash || '123456')
-    }
-    setAtendentes(prev => [...prev, novo])
-    mostrarNotificacao(
-      'Funcionário cadastrado com sucesso!',
-      'sucesso',
-      `${novo.nome} (${novo.cargo}) já pode acessar o sistema.`
-    )
-    return { success: true }
-  }
-
-  const atualizarAtendente = (
-    id: number,
-    dados: Omit<Funcionario, 'id'>
-  ): { success: boolean; message?: string } => {
-    if (!isGestor(usuarioLogado)) return { success: false, message: 'Somente gestores podem alterar os acessos.' }
-    const anterior = atendentes.find(a => a.id === id)
-    if (!anterior) return { success: false, message: 'Funcionário não encontrado.' }
-    if (usuarioLogado?.id === id && !isGestor({ ...anterior, cargo: dados.cargo })) return { success: false, message: 'Você não pode retirar sua própria permissão de gestor.' }
-    const userClean = dados.usuario.trim().toLowerCase()
-    if (atendentes.some(a => a.id !== id && a.usuario.toLowerCase() === userClean)) {
-      return { success: false, message: 'Já existe outro funcionário com este usuário.' }
-    }
-
-    const atualizado: Funcionario = {
-      id,
-      nome: dados.nome.trim(),
-      cargo: dados.cargo.trim(),
-      telefone: dados.telefone.trim(),
-      usuario: userClean,
-      senha_hash: dados.senha_hash ? gerarSenhaHash(dados.senha_hash) : anterior.senha_hash
-    }
-
-    setAtendentes(prev => prev.map(a => (a.id === id ? atualizado : a)))
-    if (usuarioLogado?.id === id) setUsuarioLogado(atualizado)
-    mostrarNotificacao(
-      'Funcionário atualizado com sucesso!',
-      'sucesso',
-      `Os dados de ${atualizado.nome} foram salvos.`
-    )
-    return { success: true }
-  }
-
-  const excluirAtendente = (id: number): { success: boolean; message?: string } => {
-    if (!isGestor(usuarioLogado)) return { success: false, message: 'Somente gestores podem alterar os acessos.' }
-    if (vendas.some(v => v.funcionario_id === id) || triagens.some(t => t.funcionario_id === id)) return { success: false, message: 'Este funcionário tem operações no histórico e não pode ser apagado.' }
-    const alvo = atendentes.find(a => a.id === id)
-    if (!alvo) return { success: false, message: 'Funcionário não encontrado.' }
-    if (usuarioLogado && usuarioLogado.id === id) {
-      return { success: false, message: 'Você não pode apagar o próprio usuário.' }
-    }
-
-    setAtendentes(prev => prev.filter(a => a.id !== id))
-    mostrarNotificacao(
-      'Funcionário removido',
-      'aviso',
-      `O acesso de ${alvo.nome} foi removido do sistema.`
-    )
-    return { success: true }
-  }
+  const staffData=(d:Omit<Funcionario,'id'>,ativo=true)=>({nome:d.nome,usuario:d.usuario,telefone:d.telefone,perfil:roleCode(d.cargo),ativo})
+  const cadastrarAtendente = async(d:Omit<Funcionario,'id'>)=>({success:await mutate(()=>api('/equipe','POST',{dados:staffData(d),senha:d.senha_hash}))})
+  const atualizarAtendente = async(id:number,d:Omit<Funcionario,'id'>)=>({success:await mutate(async()=>{await api('/equipe/'+serverId(id),'PUT',staffData(d));if(d.senha_hash)await api('/equipe/'+serverId(id)+'/senha','POST',{senha:d.senha_hash})})})
+  const excluirAtendente = async(id:number)=>({success:await mutate(()=>api('/equipe/'+serverId(id),'PUT',staffData(atendentes.find(a=>a.id===id)!,false)))})
 
   return (
     <BrechoContext.Provider
