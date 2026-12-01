@@ -1,40 +1,17 @@
-# Frontend
+# Frontend conectado à API
 
-React 18, TypeScript, Vite 6 e Tailwind CSS. Todos os serviços atuais executam no navegador. Não há API externa nem variáveis de ambiente de forma obrigatória.
+React 18, TypeScript e Vite 6. Execute `npm ci` e `npm run dev` nesta pasta, com a API aberta em localhost:8080 e PostgreSQL configurado conforme o [guia](../APRESENTACAO.md). Abra a URL informada pelo Vite (5173 por padrão).
 
-## Instalação e execução
+`vite.config.ts` configura proxy /api para localhost:8080 em dev e preview. Não lê API_PROXY_TARGET. `npm run build` gera dist; `npm run preview` apresenta o build e também precisa da API. `npm run typecheck` verifica tipos.
 
-Requer Node.js compatível com Vite 6 (Node 22 recomendado) e npm. Execute nesta pasta:
+## Dados e sessão
 
-```bash
-npm ci
-npm run dev
-```
+App.tsx usa BrechoProvider e views. BrechoContext envia alterações e somente confirma salvamento após sucesso HTTP. serverStore.ts reúne páginas e converte UUIDs para chaves temporárias compatíveis com o layout; requisições usam os UUIDs originais. api.ts mantém token em memória e trata erros. Atualizar a página exige novo login.
 
-Servidor na porta 5173. Para gerar e visualizar a distribuição:
+Não use as antigas contas `admin`, `atendente` ou `clara` com senha de demonstração: o acesso ativo é o cadastro do backend. Arquivos mockData, repositories e serviços antigos continuam no histórico do projeto, mas não fornecem os dados operacionais da entrada ativa.
 
-```bash
-npm run build
-npm run preview
-```
+Na venda, a chave e o corpo ficam preservados para repetição após resposta incerta; confirme a mesma venda novamente. Recarregar ou sair perde esse estado. Não existe botão dedicado “Reenviar a mesma venda” nesta versão.
 
-O build usa Vite. Checagem de tipos separada: `npx tsc --noEmit`.
+## Escopo
 
-## Demonstração e persistência
-
-Usuários `admin`, `atendente` e `clara`, senha `123456`. Acesso demonstrativo, sem autenticação de servidor. Dados iniciais em `src/data/mockData.ts`. Persistência na chave `ang_brecho_strict_der_v1` do localStorage. Limpar essa chave descarta as alterações locais e reinicia os dados.
-
-## Estrutura
-
-| Pasta em src/ | Responsabilidade |
-|---|---|
-| models, types | Entidades e tipos |
-| repositories | Persistência local |
-| services | Autenticação demonstrativa, triagem e vendas |
-| context, hooks | Estado compartilhado |
-| components | Layout, login e feedback |
-| views | Início, triagem, produtos, vendas, clientes e equipe |
-| utils | Validação e formatação |
-| data | Dados iniciais e schema herdado |
-
-Veja [arquitetura](../docs/arquitetura/README.md), [SQL](../data/README.md) e [testes](../docs/testes/README.md).
+Clientes, equipe, doações, triagem, consultas e vendas estão conectados. Cadastro de categorias, movimentação e auditoria só possuem acesso pela API. As permissões efetivas estão no [backend](../backend/README.md). Confira também os [limites do filtro de datas, paginação e evidências](../docs/estado-atual.md).

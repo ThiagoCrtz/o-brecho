@@ -1,6 +1,6 @@
 # Documentação
 
-> **Comece aqui:** [estado atual em 09/11/2026](estado-atual.md), [backend e permissões](../backend/README.md), [API](../backend/API.md) e [OpenAPI](../backend/openapi.json). Documentos acadêmicos anteriores foram preservados como histórico.
+> **Comece aqui:** [estado atual em 01/12/2026](estado-atual.md), [backend e permissões](../backend/README.md), [API](../backend/API.md) e [OpenAPI](../backend/openapi.json). Documentos acadêmicos anteriores foram preservados como histórico.
 
 ## Projeto
 
@@ -19,13 +19,15 @@
 
 ## Documentos
 
+- [Monografia atual, revisada conforme o código](MonografiaBrecho.pdf)
+
 - [PDFs e páginas de consulta](fontes.md)
 - [Estudo da equipe](academico/fontes/2209ANG.pdf)
 - [Modelo do trabalho acadêmico em Word](TG-Template-ADS-formato-academico%201-v1.docx)
 
 ## Imagens
 
-- [Telas atuais](prototipos/atual/README.md)
+- [Capturas históricas](prototipos/atual/README.md)
 - [Telas do primeiro protótipo](prototipos/fichas-de-telas.md)
 - [Formas para gerar e conferir as imagens](ferramentas/README.md)
 

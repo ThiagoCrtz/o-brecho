@@ -1,3 +1,5 @@
+> **Registro histórico:** este material descreve uma etapa anterior e não define o comportamento atual. Consulte o [estado atual](../../estado-atual.md) e o contrato da API. Regras, telas e resultados antigos não são evidência da versão reconectada.
+
 # Telas atuais em React
 
 Telas de 27/10/2026, com acesso de Administrador. Os nomes, contatos e valores são dados de exemplo.

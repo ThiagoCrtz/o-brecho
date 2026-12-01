@@ -1,7 +1,6 @@
 # Segurança
 
-Esta versão não foi implantada em produção. A interface ainda usa acesso e dados demonstrativos;
-o backend possui autenticação e autorização próprias.
+Esta versão não foi implantada em produção. A interface ativa autentica na API, e dados operacionais são persistidos no PostgreSQL. Contas e serviços demonstrativos remanescentes não são a entrada ativa. Consulte docs/estado-atual.md para limites e evidências.
 
 Não publique senhas, tokens, dados pessoais reais ou cópias de banco em issues, commits ou exemplos.
 Use somente dados fictícios ao reproduzir problemas.

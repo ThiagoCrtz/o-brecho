@@ -1,17 +1,7 @@
-# Testes
+# Evidências de verificação
 
-> **Atualização:** backend com 25 testes automatizados em PostgreSQL real; front-end com testes de regras, tipos e build. Consulte [como testar](../../CONTRIBUTING.md) e o [estado atual](../estado-atual.md). Os resultados abaixo são registros históricos.
+Relatórios locais existentes de 1 dez. 2026 registram **31 testes de backend**: 29 de integração e 2 monetários, sem erros, falhas ou ignorados. A interface reconectada passou por checagem TypeScript e build. Esta atualização documental não executou testes novamente.
 
-O build e a verificação de tipos passaram na primeira publicação. O login e a navegação pelas telas também foram conferidos. Ainda precisamos executar os testes completos de cadastro, triagem e venda e avaliar o sistema com a ANG.
+Os ensaios antigos de navegador, perfis, reenvio e restauração estão em VALIDACAO-INTEGRADA.md e materiais locais de .work. Foram realizados com outra entrada de interface; são históricos e não comprovam todo o fluxo do layout atual. Os oito testes do protótipo não são contados como testes da reconexão.
 
-| Registro | Conteúdo |
-|---|---|
-| [Plano de testes](plano-e-evidencias-de-testes.md) | Cenários CT-01 a CT-08 e resultados disponíveis |
-| [Verificação técnica](verificacao-tecnica.txt) | Saída do build e da checagem de tipos |
-| [Avaliação com a ANG](roteiro-avaliacao-usuarios.md) | Tarefas propostas para a gestora e a equipe operacional |
-| [Telas atuais](../prototipos/atual/README.md) | Navegação na aplicação React |
-| [Primeiro protótipo](../prototipos/fichas-de-telas.md) | Telas e funcionamento da versão HTML |
-
-## Como consultar
-
-Comece pelo [plano de testes](plano-e-evidencias-de-testes.md) para consultar os cenários CT-01 a CT-08 e os resultados registrados. Use a [verificação técnica](verificacao-tecnica.txt) para conferir build e tipos e o [roteiro de avaliação](roteiro-avaliacao-usuarios.md) para preparar a validação com a ANG. A [auditoria documental](auditoria-documentacao.json) complementa esses registros com verificações de documentação.
+Para reprodução futura, consulte [CONTRIBUTING](../../CONTRIBUTING.md). Faltam evidência ponta a ponta da reconexão, carga e avaliação com operadores. [Estado e limites](../estado-atual.md) · [monografia](../MonografiaBrecho.pdf).

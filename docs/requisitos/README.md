@@ -4,8 +4,9 @@ O sistema deve atender ao cadastro de clientes, histórico de compras, gestão d
 
 | Documento | Conteúdo |
 |---|---|
-| [Especificação](especificacao-requisitos.md) | Requisitos RF01 a RF08, requisitos de qualidade e regras do brechó |
-| [Acompanhamento](rastreabilidade.md) | O que já existe no código e o que falta fazer |
+| [Especificação](especificacao-requisitos.md) | Requisitos RF01 a RF10, qualidade e cobertura da interface |
+| [Estado atual](../estado-atual.md) | Implementação, permissões e pendências atuais |
+| [Acompanhamento histórico](rastreabilidade.md) | Rastreabilidade da etapa anterior |
 | [PDF de requisitos](fontes/RequisitosFuncionais_ANG.pdf) | Descrição dos requisitos funcionais |
 | [Páginas do PDF](evidencias/requisitos-funcionais/README.md) | Consulta por imagem |
 | [Estudo completo](../academico/fontes/2209ANG.pdf) | Análise do projeto e requisitos de qualidade |
@@ -14,4 +15,4 @@ O sistema deve atender ao cadastro de clientes, histórico de compras, gestão d
 
 ## Como consultar
 
-Leia a [especificação](especificacao-requisitos.md) para entender as funcionalidades e as regras do brechó. Use a [rastreabilidade](rastreabilidade.md) para distinguir o que está implementado do que permanece pendente e consulte os [casos de uso](../casos-de-uso/README.md) para os fluxos de operação.
+Leia a [especificação](especificacao-requisitos.md) e o [estado atual](../estado-atual.md) para distinguir funcionalidades da API, telas conectadas e pendências. Consulte os [casos de uso](../casos-de-uso/README.md) para os fluxos. Os PDFs originais e suas imagens são fontes históricas.

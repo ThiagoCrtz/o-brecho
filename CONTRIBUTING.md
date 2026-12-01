@@ -21,6 +21,7 @@ mvn verify
 ```
 
 Os testes do backend iniciam PostgreSQL temporário e encerram a instância no final.
+O comando `npm test` executa regras legadas do protótipo; não comprova a integração atual. Para alterações na conexão, conferir também o percurso navegador → API → PostgreSQL com dados de demonstração e registrar a revisão e a data da execução.
 Para aplicar a formatação Java: `mvn spotless:apply`.
 
 ## Organização

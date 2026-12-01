@@ -1,23 +1,19 @@
-# Diagramas de caso de uso
+# Atores e casos de uso atuais
 
-## Diagrama de requisitos
+O quadro abaixo é uma visão de participação; o diagrama UML está na [monografia](../MonografiaBrecho.pdf). Os três atores são Administrador, Atendente e Triagem. Cliente comprador não tem conta de acesso.
 
-![Diagrama original dos requisitos](imagens/diagrama-casos-de-uso-requisitos.png)
+```mermaid
+flowchart LR
+  ADM[Administrador] --> COMUM[Clientes, doações, consultas e histórico]
+  AT[Atendente] --> COMUM
+  TR[Triagem] --> COMUM
+  ADM --> VENDA[Registrar venda]
+  AT --> VENDA
+  ADM --> MOV[Mover peça disponível]
+  TR --> MOV
+  ADM --> GESTAO[Decidir triagem, descontos, caixa, contas e auditoria]
+```
 
-O administrador pode realizar as operações do atendente e tem acesso às funções de gestão. A triagem recebe, avalia e classifica as peças. [Documento de requisitos, página 5](../requisitos/evidencias/requisitos-funcionais/pagina-05.png).
+Aprovar, descartar e reavaliar são administrativos. Todos autenticam e encerram sessão. Cadastro de categoria e arquivamento de cliente exigem administrador. Localização, cadastro de categoria e auditoria não possuem tela própria na entrada ativa.
 
-## Diagrama inicial
-
-![Diagrama original do estudo](imagens/diagrama-casos-de-uso-original.jpeg)
-
-O desenho inicial não inclui o histórico de compras. Essa operação aparece no diagrama de requisitos e nos casos de uso. [Desenho no estudo, página 30](../academico/evidencias/estudo-ang/pagina-30.png).
-
-## Perfis de acesso
-
-| Ator | Objetivos documentados |
-|---|---|
-| Atendente | UC01 cadastrar cliente, UC07 registrar venda |
-| Administrador | UC02 consultar histórico, UC03 criar atendente, UC08 gerar relatório. Operações herdadas do atendente |
-| Responsável pela Triagem | UC04 receber doação, UC05 avaliar peça, UC06 categorizar produto |
-
-A aprovação final das peças cabe à gestora Aline. Ainda precisamos aplicar essa restrição às permissões do sistema. [Regra de triagem](../academico/evidencias/estudo-ang/pagina-07.png).
+Os diagramas em imagens/ são históricos. A regra não depende do nome Aline, Clara ou outra pessoa: depende do perfil persistido e validado pelo servidor. Veja os [casos detalhados](casos-de-uso-detalhados.md).

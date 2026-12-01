@@ -1,66 +1,47 @@
-# Estado atual — 09/11/2026
+# Estado atual — 1 de dezembro de 2026
 
-Este documento registra a implementação atual. Os materiais acadêmicos e desenhos anteriores
-permanecem no repositório para rastreabilidade; quando houver divergência, consulte as regras
-implementadas na [documentação do backend](../backend/README.md).
+A interface ativa preserva o layout antigo e utiliza a API com persistência PostgreSQL. O código começa em `frontend/src/App.tsx`; `IntegratedApp.tsx` e os serviços de demonstração não são a entrada ativa.
 
 ## Componentes
 
-| Parte | Implementação | Execução |
-|---|---|---|
-| Front-end | React 18, TypeScript, Vite e Tailwind; interface acessível para uso interno | [Guia](../frontend/README.md) |
-| Backend | Java 17, Spring Boot, Spring Security, JDBC e PostgreSQL | [Guia](../backend/README.md) |
-| Banco atual da API | Migração Flyway PostgreSQL; sem dados reais ou senha padrão | [Migração](../backend/src/main/resources/db/migration/V1__initial_schema.sql) |
-| SQL anterior | Referência histórica MySQL, não utilizada pela API atual | [Scripts antigos](../data/README.md) |
+| Componente | Responsabilidade |
+|---|---|
+| React / BrechoContext | Telas, comandos e feedback após resposta da API |
+| serverStore.ts | Campos inglês/português, páginas de até 100 registros e associação temporária número/UUID |
+| api.ts | Requisições relativas /api, Bearer em memória, erros e expiração |
+| Spring Boot / JDBC | Autorização, validação, transações e SQL |
+| PostgreSQL / Flyway | Dados compartilhados, chaves e contatos exclusivos |
 
-**Front-end e backend ainda não estão conectados.** A interface continua usando dados demonstrativos
-e armazenamento no navegador. As permissões seguras e a persistência compartilhada estão na API;
-elas passarão a proteger o fluxo da interface quando a integração for concluída.
+## Acesso efetivo
 
-## Fluxo principal
+| Operação | Administrador | Atendente | Triagem |
+|---|---|---|---|
+| Consultar peças, categorias, doações e clientes | Sim | Sim | Sim |
+| Cadastrar/editar clientes e receber doações | Sim | Sim | Sim |
+| Aprovar, descartar e reavaliar peças | Sim | Não | Não |
+| Alterar localização de peça disponível (API) | Sim | Não | Sim |
+| Vender pelo preço integral | Sim | Sim | Não |
+| Conceder desconto por item ou total | Sim | Não | Não |
+| Consultar histórico individual com clienteId | Sim | Sim | Sim |
+| Consultar caixa geral e relatórios | Sim | Não | Não |
+| Arquivar cliente, cadastrar categoria e gerenciar contas | Sim | Não | Não |
+| Consultar auditoria (API) | Sim | Não | Não |
 
-```mermaid
-flowchart LR
-    A[Receber doação] --> B[Peça pendente]
-    B --> C[Aprovar categoria e preço]
-    B --> D[Descartar com justificativa]
-    D --> B
-    C --> E[Peça disponível]
-    E --> F[Venda e pagamento]
-    F --> G[Peça vendida e histórico]
-```
+## Cobertura da interface
 
-A API verifica o usuário e seu perfil, valida entradas e registra o autor das operações.
-Vendas usam transações e bloqueios no banco: estoque, itens, pagamento e total são gravados juntos.
+Conectados: login/logout, clientes, equipe, doações, aprovação/descarte/reavaliação, consulta de estoque, venda e histórico individual. O caixa calcula totais sobre vendas carregadas. Somente API: criação de categoria, alteração posterior de localização, consulta de auditoria e relatório agregado por categoria.
 
-## Regras confirmadas
+Triagem não é uma tabela: utiliza `product.status`, `product.notes`, `product.donation_id` e auditoria. IDs numéricos da interface são temporários; alterações usam UUIDs do servidor. Dados antigos de localStorage não são importados.
 
-- Administradores e responsáveis pela triagem podem aprovar peças; a regra não depende do nome Aline.
-- Atendentes podem conceder descontos na venda.
-- Toda a equipe, incluindo triagem, pode consultar relatórios e histórico de clientes.
-- A gestão de contas fica restrita a administradores.
-- A tabela completa de permissões e as restrições monetárias estão no [backend](../backend/README.md#permissões-verificadas-no-servidor).
-- O sistema registra o pagamento, mas não executa cobranças bancárias.
+## Evidências e pendências
 
-## Testes
+- Relatórios anteriores: 31 testes de backend aprovados. Não repetidos nesta atualização documental.
+- Reconexão: checagem de tipos e build concluídos em 1 dez. 2026; repetir o percurso completo para evidência atual.
+- Testes antigos do protótipo, capturas e roteiros da outra interface são históricos.
+- Datas: API usa dias inclusivos em America/Sao_Paulo; tela de caixa ainda compara timestamps a datas textuais e pode excluir o último dia.
+- Listas são reunidas em memória; vendas usam janela de nove anos. Rever para grandes volumes.
+- Resposta incerta de venda: repetir a mesma operação conserva corpo/chave em memória; recarregar ou sair perde essa recuperação.
+- Banco local registrou V3; fontes contêm V1/V2. Reconciliar o histórico antes de reproduzir essa base. Não apagar histórico ou volume.
+- Aceite da ANG, acessibilidade com usuários, carga e hospedagem pública não foram concluídos.
 
-- Front-end: testes de regras, verificação TypeScript e build.
-- Backend: 25 testes, incluindo integração com PostgreSQL real, concorrência entre vendedores,
-  falhas transacionais, permissões, login, revogação de sessão e HTTP real.
-- Execute novamente os comandos dos guias para validar sua cópia.
-- A avaliação de acessibilidade com a equipe da ANG, testes de carga e implantação ainda estão pendentes.
-
-## Próximas entregas
-
-1. Integrar a interface à API e retirar o login demonstrativo do fluxo de uso real.
-2. Adaptar IDs numéricos e campos do protótipo ao contrato com UUIDs.
-3. Validar a operação completa com a equipe da ANG.
-4. Preparar hospedagem, HTTPS, gestão de segredos, backups e restauração.
-5. Definir eventual migração dos dados usados na operação real.
-
-## Documentação para integração
-
-- [Contrato HTTP](../backend/API.md)
-- [OpenAPI](../backend/openapi.json)
-- [Exemplos de requisições](../backend/requests.http)
-- [Decisão de arquitetura](decisoes/DECISAO-003-backend-java.md)
+Veja [execução](../APRESENTACAO.md), [modelo de dados](der/DER.md), [classes](arquitetura/diagrama-classes.md) e [monografia atual](MonografiaBrecho.pdf).

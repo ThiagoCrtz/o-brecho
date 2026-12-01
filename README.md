@@ -1,132 +1,84 @@
-# O-BRECHÓ — ANG
+# O Brechó — ANG
 
-Sistema de gestão interna do brechó da Associação Nova Geração, desenvolvido no contexto
-do Projeto Integrador de Análise e Desenvolvimento de Sistemas da FATEC Sorocaba.
+Sistema de uso interno do brechó da Associação Nova Geração, desenvolvido no Projeto Integrador de Análise e Desenvolvimento de Sistemas da Fatec Sorocaba.
 
-O sistema acompanha doações, triagem, peças disponíveis, clientes, vendas e receitas.
-A interface prioriza pessoas com pouca familiaridade com tecnologia: linguagem direta,
-controles legíveis e tarefas do dia a dia visíveis.
+## Estado atual — 1 de dezembro de 2026
 
-**Estado em 10/11/2026:** front-end demonstrativo e backend implementado em pastas independentes.
-A interface ainda não está conectada à API. Publicar o código no GitHub não implanta o sistema.
+O layout de balcão em React/TypeScript está conectado à API Java/Spring Boot, com PostgreSQL. A entrada ativa é `frontend/src/App.tsx`; `BrechoContext`, `services/serverStore.ts` e `services/api.ts` enviam operações ao servidor. Não há login demonstrativo no fluxo ativo nem gravação operacional em localStorage.
 
-[Estado atual](docs/estado-atual.md) · [Documentação](docs/README.md) ·
-[Backend e permissões](backend/README.md) · [Contrato HTTP](backend/API.md) ·
-[OpenAPI](backend/openapi.json) · [Contribuir](CONTRIBUTING.md)
+[Monografia atual](docs/MonografiaBrecho.pdf) · [Estado e limites](docs/estado-atual.md) · [Como executar](APRESENTACAO.md) · [API](backend/API.md) · [Documentação](docs/README.md)
 
-## O que está implementado
+## Executar localmente
 
-- Recebimento de doações e avaliação das peças.
-- Aprovação de triagem por administradores ou responsáveis pela triagem.
-- Catálogo, estoque e localização de peças disponíveis.
-- Clientes e histórico de compras.
-- Vendas com descontos, registro de pagamento e relatórios por período.
-- Backend com autenticação, autorização por perfil, auditoria e transações.
-- Proteção contra venda duplicada e reenvio da mesma compra.
-- Testes automatizados e documentação da API.
+Requer Java 17, Maven, Node.js 22/npm e PostgreSQL. Para usar o banco Docker existente, mantenha Docker Desktop aberto.
 
-O pagamento é registrado pelo sistema; não há processamento bancário, loja virtual,
-entregas, agendamento, consignação ou múltiplas unidades nesta versão.
-
-## Estrutura
-
-```text
-o-brecho/
-├── frontend/       React, TypeScript, Vite e Tailwind
-├── backend/        Java 17, Spring Boot, PostgreSQL e Flyway
-├── data/           Scripts MySQL da versão anterior (referência histórica)
-├── docs/           Requisitos, casos de uso, arquitetura, estudos e testes
-├── CONTRIBUTING.md Comandos de validação e orientações de contribuição
-├── SECURITY.md     Orientações de segurança
-└── PRODUCT-BACKLOG.md Planejamento original e ligação com as próximas entregas
+```powershell
+git clone https://github.com/ThiagoCrtz/o-brecho.git
+cd o-brecho
 ```
 
-## Baixar e executar o front-end
+Configure um `.env` privado na raiz com `DB_PASSWORD`, `BOOTSTRAP_USERNAME` e `BOOTSTRAP_PASSWORD`. Use valores próprios; o backend não tem senha padrão. A senha de bootstrap precisa ter de 12 a 72 caracteres. Em banco existente, use a senha do banco já configurada: alterar o arquivo não redefine credenciais persistidas.
 
-Requer Node.js 22 e npm.
+```powershell
+docker compose -p o-brecho -f compose.apresentacao.yml up -d
+Get-Content -LiteralPath .env | ForEach-Object {
+  if ($_ -match '^([A-Z_]+)=(.*)$') {
+    [Environment]::SetEnvironmentVariable($matches[1], $matches[2], 'Process')
+  }
+}
+$env:DB_URL = 'jdbc:postgresql://localhost:55432/brecho'
+$env:DB_USER = 'brecho'
+$env:FRONTEND_ORIGIN = 'http://localhost:5173'
+cd backend
+mvn spring-boot:run
+```
 
-```sh
-git clone https://github.com/ThiagoCrtz/o-brecho.git
-cd o-brecho/frontend
+Em outro terminal, na raiz do projeto:
+
+```powershell
+cd frontend
 npm ci
 npm run dev
 ```
 
-Abra o endereço informado pelo Vite, normalmente http://localhost:5173.
-O front-end usa dados fictícios e armazenamento local do navegador.
-Contas demonstrativas: `admin`, `atendente` e `clara`, senha `123456`.
-Essas contas não são credenciais do backend e não devem ser usadas como acesso de produção.
+Abra a URL mostrada pelo Vite, normalmente `http://localhost:5173`. Mantenha os dois terminais abertos. O proxy encaminha `/api` para `localhost:8080`. A configuração isolada da API usa porta PostgreSQL 5432 por padrão; o Compose de apresentação usa **55432**, por isso `DB_URL` é explícita.
 
-[Guia do front-end](frontend/README.md) · [Redesenho acessível](docs/prototipos/redesenho-acessivel.md)
+O Spring Boot não carrega automaticamente o `.env` do Compose. As variáveis precisam estar no processo Java, como no exemplo. Uma base nova recebe somente a conta de bootstrap; categorias podem ser criadas pela API administrativa. Não há importação automática de registros antigos do navegador.
 
-## Executar o backend
+O script `iniciar.ps1` pertence ao empacotamento anterior em um único JAR. A configuração atual de segurança não libera explicitamente os arquivos estáticos; prefira os dois processos acima. Consulte também o histórico de migrações e os limites no [guia de execução](APRESENTACAO.md).
 
-Requer JDK 17+ e Maven 3.6.3+. Para compilar e testar:
+## Funcionalidades e permissões
 
-```sh
-cd o-brecho/backend
-mvn verify
-```
-
-Os testes iniciam um PostgreSQL temporário real; não é necessário instalar um serviço de banco
-para executá-los. O primeiro uso baixa dependências e os binários de teste.
-
-Para manter a API em execução, configure PostgreSQL e as variáveis de ambiente conforme
-o [guia do backend](backend/README.md#executar-para-uso-local), e execute:
-
-```sh
-java -jar target/brecho-api-1.0.0-SNAPSHOT.jar
-```
-
-O backend não possui senha padrão: o primeiro administrador é criado por configuração explícita.
-A API usa UUIDs e exige autenticação própria. A migração atual está em
-[backend/src/main/resources/db/migration](backend/src/main/resources/db/migration).
-
-## Regras de acesso
+O núcleo conecta clientes, equipe, doações, triagem, consulta de peças, vendas, recebimentos e histórico. Cadastro de categorias, movimentação de localização e auditoria possuem endpoints, mas não telas próprias no layout ativo. A API decide as permissões, mesmo que um controle permaneça visível na interface.
 
 | Operação | Administrador | Atendente | Triagem |
 |---|---|---|---|
-| Receber doação e consultar peças | Sim | Sim | Sim |
-| Aprovar triagem | Sim | Não | Sim |
-| Vender e conceder descontos | Sim | Sim | Não |
-| Consultar relatórios e histórico | Sim | Sim | Sim |
-| Gerenciar equipe e senhas | Sim | Não | Não |
+| Consultar peças, categorias, doações e clientes | Sim | Sim | Sim |
+| Cadastrar/editar clientes e receber doações | Sim | Sim | Sim |
+| Aprovar, descartar e reavaliar peças | Sim | Não | Não |
+| Alterar localização de peça disponível (API) | Sim | Não | Sim |
+| Vender pelo preço integral | Sim | Sim | Não |
+| Conceder desconto por item ou total | Sim | Não | Não |
+| Consultar histórico individual com clienteId | Sim | Sim | Sim |
+| Consultar caixa geral e relatórios | Sim | Não | Não |
+| Arquivar cliente, cadastrar categoria e gerenciar contas | Sim | Não | Não |
+| Consultar auditoria (API) | Sim | Não | Não |
 
-Consulte a [matriz completa e as regras de negócio](backend/README.md).
-As verificações seguras são realizadas no backend. A interface demonstrativa não substitui
-essas verificações.
+Telefone e e-mail informado são exclusivos, inclusive em clientes arquivados. A venda usa transação, bloqueio das peças e `Idempotency-Key`. O sistema registra recebimentos, mas não processa pagamentos bancários, emite notas fiscais, concilia contas ou controla despesas e estornos.
 
-## Verificações realizadas
+## Estrutura
 
-- Front-end: 8 testes de regras aprovados, verificação TypeScript e build.
-- Backend: 25 testes aprovados, incluindo PostgreSQL real, concorrência de vendas,
-  reversão de transações, permissões, autenticação e HTTP real.
-- [Comandos para repetir a validação](CONTRIBUTING.md).
-- [Evidências e limitações do backend](backend/README.md#validação-e-limites-desta-entrega).
+- `frontend/`: interface ativa e adaptador HTTP; arquivos antigos permanecem como referência.
+- `backend/`: Java 17, Spring Boot, Spring Security, JDBC, PostgreSQL e Flyway; não usa JPA.
+- `docs/`: monografia, requisitos, modelos, guias e evidências históricas identificadas.
+- `data/`: scripts MySQL históricos, não usados pela API.
 
-Ainda faltam integração front-end/API, validação com a equipe da ANG, testes de carga
-e preparação da operação em produção. Não foram migrados dados reais.
+## Verificação e limites
 
-## Documentação
+Relatórios existentes registram 31 testes do backend (29 de integração e 2 monetários). A reconexão passou por checagem TypeScript e build. Resultados anteriores de navegador e backup não comprovam automaticamente o layout atual. Esta atualização documental não executou novamente testes nem operações de gravação.
 
-| Assunto | Referência |
-|---|---|
-| Situação atual e próximas entregas | [Estado atual](docs/estado-atual.md) |
-| Execução e arquitetura do backend | [Guia do backend](backend/README.md) |
-| Endpoints e exemplos | [API](backend/API.md), [OpenAPI](backend/openapi.json), [requests.http](backend/requests.http) |
-| Decisão de tecnologia e camadas | [Backend Java independente](docs/decisoes/DECISAO-003-backend-java.md) |
-| Contexto acadêmico e equipe | [Estudo e equipe](docs/academico/README.md) |
-| Requisitos e casos de uso | [Requisitos](docs/requisitos/README.md), [Casos de uso](docs/casos-de-uso/README.md) |
-| Histórico e fontes originais | [Evolução](docs/continuidade/README.md), [Fontes](docs/fontes.md) |
-| Segurança e contribuição | [Segurança](SECURITY.md), [Contribuição](CONTRIBUTING.md) |
+O fluxo completo da reconexão precisa ser repetido para nova evidência ponta a ponta. O filtro de data final do caixa usa comparação textual de timestamps; a API possui tratamento inclusivo em America/Sao_Paulo. O histórico local de Flyway registra uma V3 de preparação anterior, enquanto as fontes atuais contêm V1 e V2; não remova registros de migração para contornar essa diferença. Hospedagem pública e aceite da ANG são etapas distintas da implementação.
 
-Os documentos acadêmicos anteriores permanecem preservados. Quando descreverem tecnologias
-planejadas, regras antigas ou telas anteriores, consulte o estado atual e o contrato do backend.
+## Equipe
 
-## Equipe e origem
-
-Arthur Mendes Entsev, Eduardo Kioshi Yasuoka, Gustavo Henrique Oliveira da Silva
-e Thiago Pereira Cortez. Cliente/parceiro: Associação Nova Geração (ANG).
-
-Esta cópia reúne a evolução do [projeto original ANG](https://github.com/arthurlynow098/ANG)
-com o redesenho da interface e o backend Java. O histórico acadêmico e seus créditos foram preservados.
+Arthur Mendes Entsev, Eduardo Kioshi Yasuoka, Gustavo Henrique Oliveira da Silva e Thiago Pereira Cortez. Parceiro: Associação Nova Geração. Evolução do [projeto original ANG](https://github.com/arthurlynow098/ANG), com créditos e fontes acadêmicas preservados.

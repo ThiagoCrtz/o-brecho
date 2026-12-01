@@ -1,3 +1,5 @@
+> **Registro histórico:** este material descreve uma etapa anterior e não define o comportamento atual. Consulte o [estado atual](docs/estado-atual.md) e o contrato da API. Regras, telas e resultados antigos não são evidência da versão reconectada.
+
 # Validação de 30 de novembro de 2026
 
 O frontend integrado utiliza a API Java e o PostgreSQL. A tela de entrada não oferece

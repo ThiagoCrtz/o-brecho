@@ -1,42 +1,52 @@
-# Classes de domínio
+# Classes da implementação Java
 
-## Modelo original da equipe
-
-![Diagrama de classes extraído da página 31](imagens/diagrama-classes-original.jpeg)
-
-[Modelo no estudo, página 31](../academico/evidencias/estudo-ang/pagina-31.png).
-
-## Responsabilidades
-
-| Classe no modelo | Responsabilidade | Correspondência atual |
-|---|---|---|
-| Cliente | Identificação, contato, histórico e preferências | models/Cliente.ts e telas de clientes |
-| Agendamento | Data, horário, status e cancelamento do atendimento | Não implementado |
-| Relatorio | Tipo, intervalo e geração/exportação | Não há entidade. Tela atual de resumo sem intervalo ou exportação |
-| Venda | Data, valor e registro comercial | models/Venda.ts e VendaService |
-| ItemVenda | Peça, quantidade, preço e subtotal | models/ItemVenda.ts |
-| Pagamento | Método, valor e data | models/Pagamento.ts |
-| Categoria | Nome e descrição | models/Categoria.ts |
-| Doacao | Entrada, origem e observação | models/Doacao.ts e TriagemService |
-| Produto | Descrição, preço, tamanho, marca, estado e localização | models/Produto.ts |
-| Triagem | Avaliação, situação e aprovação/reprovação | models/Triagem.ts e operações de contexto |
-| Funcionario | Equipe responsável pelas operações | models/Funcionario.ts. Acrescenta usuário e senha_hash |
-
-O modelo original associa doação e produto diretamente. No SQL atual, o vínculo é representado pelos registros de TRIAGEM, que contêm `doacao_id` e `produto_id`. As interfaces atuais representam dados. Métodos do desenho conceitual são distribuídos entre contexto e serviços, em vez de métodos de instância dessas interfaces.
-
-## Relações dos tipos implementados
+Recorte do caso de uso de venda, sem inventar entidades JPA:
 
 ```mermaid
 classDiagram
-    Cliente "1" --> "0..*" Venda : compra
-    Funcionario "1" --> "0..*" Venda : registra
-    Venda "1" --> "1..*" ItemVenda : possui
-    Venda "1" --> "0..1" Pagamento : recebe
-    Produto "1" --> "0..*" ItemVenda : referenciado
-    Categoria "0..1" --> "0..*" Produto : classifica
-    Doacao "1" --> "0..*" Triagem : origina
-    Produto "1" --> "0..*" Triagem : avaliado
-    Funcionario "1" --> "0..*" Triagem : realiza
+    class Actor {
+      UUID id
+      String nome
+      Role role
+      requireManager()
+      requireApproval()
+      requireSales()
+    }
+    class Product {
+      UUID id
+      String status
+      BigDecimal price
+      requireStatus(expected)
+    }
+    class Pricing {
+      money(value)
+      distribute(prices,total)
+    }
+    class SaleRepository {
+      <<interface>>
+      byRequestKey()
+      create()
+      item()
+      detail()
+      list()
+      report()
+    }
+    SaleController --> SaleService
+    SaleService ..> Actor
+    SaleService ..> Product
+    SaleService ..> Pricing
+    SaleService --> SaleRepository
+    SaleService --> InventoryRepository
+    SaleService --> DirectoryRepository
+    SaleService --> IdentityRepository
+    SaleService --> AuditRepository
+    SaleRepository <|.. JdbcSaleRepository
 ```
 
-O SQL não impõe unicidade de `ITEM_VENDA.produto_id`. A intenção de venda única por peça depende da regra de aplicação. `PAGAMENTO.venda_id` é único, mas o SQL não força a existência de um pagamento para toda venda. Consulte o [dicionário](../der/dicionario-de-dados.md).
+Actor, Product e StaffAccount são records; Role enumera ADMINISTRADOR, ATENDENTE e TRIAGEM. Commands reúne DTOs com Bean Validation. RuleViolation expressa erros de negócio. Não há classe persistente Triagem: product.status e audit_event representam a avaliação.
+
+InventoryService coordena doações, triagem e localização; DirectoryService gerencia clientes/categorias; TeamService gerencia contas; AuthService e SessionIssuer tratam sessões. Os serviços dependem de portas implementadas em infrastructure com JdbcTemplate.
+
+`requireManager` exige administrador nas decisões de triagem. Apesar do nome, `requireApproval` permite administrador/triagem e é usado na movimentação de localização. SaleService autoriza venda e verifica separadamente os dois tipos de desconto.
+
+O [desenho original](imagens/diagrama-classes-original.jpeg) é histórico. Agendamento não existe no escopo atual. Relatório é consulta, não tabela. Consulte o [DER](../der/DER.md) para relações físicas e unicidade de sale_item.product_id.

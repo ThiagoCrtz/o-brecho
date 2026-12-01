@@ -1,154 +1,144 @@
-# Dicionário de dados - modelo existente
+# Dicionário físico — PostgreSQL
 
-As nove tabelas estão definidas na [migração inicial](../../data/database/migrations/001_init_schema.sql). Os tipos usados no frontend ficam em `frontend/src/models/`. Os scripts ainda precisam ser adaptados ao PostgreSQL previsto no projeto.
+Extraído da migração V1; V2 adiciona os índices únicos de contatos. Só product.category_id admite NULL. Tipos Java/TypeScript não substituem as restrições SQL.
 
-## CLIENTE
+## staff
 
-Identificação e contato dos clientes.
+| Coluna | Tipo | Restrição |
+|---|---|---|
+| `id` | `UUID` | `PRIMARY KEY` |
+| `name` | `VARCHAR(120)` | `NOT NULL` |
+| `username` | `VARCHAR(60)` | `NOT NULL UNIQUE` |
+| `password_hash` | `VARCHAR(255)` | `NOT NULL` |
+| `role` | `VARCHAR(20)` | `NOT NULL CHECK (role IN ('ADMINISTRADOR','ATENDENTE','TRIAGEM'))` |
+| `phone` | `VARCHAR(25)` | `NOT NULL` |
+| `active` | `BOOLEAN` | `NOT NULL DEFAULT TRUE` |
 
-| Coluna | Tipo SQL | Aceita nulo? | Chave | Regra SQL / finalidade |
-|---|---|---|---|---|
-| `id` | `INT` | Não | PK | Identificador do registro. Restrição `PRIMARY KEY AUTO_INCREMENT`. |
-| `nome` | `VARCHAR(150)` | Não | - | Nome de identificação. Restrição `NOT NULL`. |
-| `telefone` | `VARCHAR(30)` | Não | - | Contato telefônico. Restrição `NOT NULL`. |
-| `email` | `VARCHAR(150)` | Sim | - | Endereço de e-mail. Restrição `DEFAULT ''`. |
-| `observacoes` | `TEXT` | Sim | - | Anotações do cadastro. |
 
-## FUNCIONARIO
+## auth_session
 
-Equipe e dados de acesso demonstrativo.
+| Coluna | Tipo | Restrição |
+|---|---|---|
+| `token_hash` | `VARCHAR(64)` | `PRIMARY KEY` |
+| `staff_id` | `UUID` | `NOT NULL REFERENCES staff(id)` |
+| `expires_at` | `TIMESTAMP WITH TIME ZONE` | `NOT NULL` |
 
-| Coluna | Tipo SQL | Aceita nulo? | Chave | Regra SQL / finalidade |
-|---|---|---|---|---|
-| `id` | `INT` | Não | PK | Identificador do registro. Restrição `PRIMARY KEY AUTO_INCREMENT`. |
-| `nome` | `VARCHAR(150)` | Não | - | Nome de identificação. Restrição `NOT NULL`. |
-| `cargo` | `VARCHAR(80)` | Não | - | Papel atribuído ao funcionário. Restrição `NOT NULL`. |
-| `telefone` | `VARCHAR(30)` | Não | - | Contato telefônico. Restrição `NOT NULL`. |
-| `usuario` | `VARCHAR(60)` | Não | UK | Identificador de acesso, sem duplicidade no SQL. Restrição `NOT NULL UNIQUE`. |
-| `senha_hash` | `VARCHAR(255)` | Não | - | Campo destinado à credencial. Implementação atual é demonstrativa, não hash criptográfico seguro. Restrição `NOT NULL`. |
 
-## CATEGORIA
+## login_bucket
 
-Classificação das peças.
+| Coluna | Tipo | Restrição |
+|---|---|---|
+| `bucket_key` | `VARCHAR(64)` | `PRIMARY KEY` |
+| `attempts` | `INTEGER` | `NOT NULL` |
+| `expires_at` | `TIMESTAMP WITH TIME ZONE` | `NOT NULL` |
 
-| Coluna | Tipo SQL | Aceita nulo? | Chave | Regra SQL / finalidade |
-|---|---|---|---|---|
-| `id` | `INT` | Não | PK | Identificador do registro. Restrição `PRIMARY KEY AUTO_INCREMENT`. |
-| `nome` | `VARCHAR(100)` | Não | - | Nome de identificação. Restrição `NOT NULL`. |
-| `descricao` | `VARCHAR(255)` | Sim | - | Descrição textual. Restrição `DEFAULT ''`. |
 
-## DOACAO
+## category
 
-Entrada e origem dos lotes doados.
+| Coluna | Tipo | Restrição |
+|---|---|---|
+| `id` | `UUID` | `PRIMARY KEY` |
+| `name` | `VARCHAR(120)` | `NOT NULL UNIQUE` |
+| `description` | `VARCHAR(500)` | `NOT NULL` |
 
-| Coluna | Tipo SQL | Aceita nulo? | Chave | Regra SQL / finalidade |
-|---|---|---|---|---|
-| `id` | `INT` | Não | PK | Identificador do registro. Restrição `PRIMARY KEY AUTO_INCREMENT`. |
-| `data_recebimento` | `DATE` | Não | - | Data de entrada da doação. Restrição `NOT NULL`. |
-| `origem` | `VARCHAR(150)` | Não | - | Origem declarada da doação. Restrição `NOT NULL`. |
-| `observacao` | `TEXT` | Sim | - | Anotação do recebimento ou avaliação. |
 
-## PRODUTO
+## customer
 
-Peça física, características, preço, situação e localização.
+| Coluna | Tipo | Restrição |
+|---|---|---|
+| `id` | `UUID` | `PRIMARY KEY` |
+| `name` | `VARCHAR(120)` | `NOT NULL` |
+| `phone` | `VARCHAR(25)` | `NOT NULL` |
+| `email` | `VARCHAR(254)` | `NOT NULL` |
+| `notes` | `VARCHAR(1000)` | `NOT NULL` |
+| `active` | `BOOLEAN` | `NOT NULL DEFAULT TRUE` |
 
-| Coluna | Tipo SQL | Aceita nulo? | Chave | Regra SQL / finalidade |
-|---|---|---|---|---|
-| `id` | `INT` | Não | PK | Identificador do registro. Restrição `PRIMARY KEY AUTO_INCREMENT`. |
-| `categoria_id` | `INT` | Sim | FK → CATEGORIA.id | Categoria opcional, inclusive durante triagem. Restrição `NULL`. |
-| `nome` | `VARCHAR(150)` | Não | - | Nome de identificação. Restrição `NOT NULL`. |
-| `descricao` | `TEXT` | Sim | - | Descrição textual. |
-| `tamanho` | `VARCHAR(20)` | Não | - | Tamanho da peça. Restrição `NOT NULL`. |
-| `marca` | `VARCHAR(100)` | Sim | - | Marca informada ou padrão do cadastro. Restrição `DEFAULT 'Sem marca'`. |
-| `estado` | `VARCHAR(50)` | Não | - | Estado de conservação. Restrição `NOT NULL`. |
-| `preco` | `DECIMAL(10, 2)` | Não | - | Preço da peça. Restrição `NOT NULL DEFAULT 0.00`. |
-| `status` | `VARCHAR(40)` | Não | - | Situação do produto ou da avaliação. Restrição `NOT NULL DEFAULT 'aguardando_triagem'`. |
-| `localizacao` | `VARCHAR(100)` | Sim | - | Posição física de armazenamento. Restrição `DEFAULT 'Mesa de Triagem'`. |
 
-Restrições referenciais:
+## donation
 
-- `CONSTRAINT fk_produto_categoria FOREIGN KEY (categoria_id) REFERENCES CATEGORIA(id) ON DELETE SET NULL`.
+| Coluna | Tipo | Restrição |
+|---|---|---|
+| `id` | `UUID` | `PRIMARY KEY` |
+| `origin` | `VARCHAR(160)` | `NOT NULL` |
+| `notes` | `VARCHAR(1000)` | `NOT NULL` |
+| `received_at` | `TIMESTAMP WITH TIME ZONE` | `NOT NULL` |
+| `received_by` | `UUID` | `NOT NULL REFERENCES staff(id)` |
 
-## TRIAGEM
 
-Avaliação de uma peça, vinculada à doação e ao funcionário.
+## product
 
-| Coluna | Tipo SQL | Aceita nulo? | Chave | Regra SQL / finalidade |
-|---|---|---|---|---|
-| `id` | `INT` | Não | PK | Identificador do registro. Restrição `PRIMARY KEY AUTO_INCREMENT`. |
-| `doacao_id` | `INT` | Não | FK → DOACAO.id | Doação que originou a avaliação. Restrição `NOT NULL`. |
-| `produto_id` | `INT` | Não | FK → PRODUTO.id | Peça associada ao registro. Restrição `NOT NULL`. |
-| `funcionario_id` | `INT` | Não | FK → FUNCIONARIO.id | Funcionário responsável. Restrição `NOT NULL`. |
-| `data_triagem` | `DATE` | Não | - | Data registrada da avaliação. Restrição `NOT NULL`. |
-| `status` | `VARCHAR(40)` | Não | - | Situação do produto ou da avaliação. Restrição `NOT NULL DEFAULT 'Pendente'`. |
-| `observacao` | `TEXT` | Sim | - | Anotação do recebimento ou avaliação. |
+| Coluna | Tipo | Restrição |
+|---|---|---|
+| `id` | `UUID` | `PRIMARY KEY` |
+| `donation_id` | `UUID` | `NOT NULL REFERENCES donation(id)` |
+| `name` | `VARCHAR(120)` | `NOT NULL` |
+| `description` | `VARCHAR(1000)` | `NOT NULL` |
+| `size` | `VARCHAR(30)` | `NOT NULL` |
+| `brand` | `VARCHAR(80)` | `NOT NULL` |
+| `condition` | `VARCHAR(30)` | `NOT NULL` |
+| `category_id` | `UUID` | `REFERENCES category(id)` |
+| `price` | `NUMERIC(12,2)` | `NOT NULL DEFAULT 0 CHECK (price >= 0)` |
+| `status` | `VARCHAR(20)` | `NOT NULL CHECK (status IN ('PENDENTE','DISPONIVEL','DESCARTADO','VENDIDO'))` |
+| `location` | `VARCHAR(120)` | `NOT NULL` |
+| `notes` | `VARCHAR(1000)` | `NOT NULL` |
 
-Restrições referenciais:
+Restrição da tabela: `CHECK (status NOT IN ('DISPONIVEL','VENDIDO') OR (category_id IS NOT NULL AND price > 0))`.
 
-- `CONSTRAINT fk_triagem_doacao FOREIGN KEY (doacao_id) REFERENCES DOACAO(id) ON DELETE CASCADE`.
-- `CONSTRAINT fk_triagem_produto FOREIGN KEY (produto_id) REFERENCES PRODUTO(id) ON DELETE CASCADE`.
-- `CONSTRAINT fk_triagem_funcionario FOREIGN KEY (funcionario_id) REFERENCES FUNCIONARIO(id)`.
+## sale
 
-## VENDA
+| Coluna | Tipo | Restrição |
+|---|---|---|
+| `id` | `UUID` | `PRIMARY KEY` |
+| `customer_id` | `UUID` | `NOT NULL REFERENCES customer(id)` |
+| `staff_id` | `UUID` | `NOT NULL REFERENCES staff(id)` |
+| `created_at` | `TIMESTAMP WITH TIME ZONE` | `NOT NULL` |
+| `total` | `NUMERIC(12,2)` | `NOT NULL CHECK (total > 0)` |
+| `request_key` | `UUID` | `NOT NULL UNIQUE` |
+| `request_hash` | `VARCHAR(64)` | `NOT NULL` |
 
-Operação comercial vinculada a cliente e funcionário.
 
-| Coluna | Tipo SQL | Aceita nulo? | Chave | Regra SQL / finalidade |
-|---|---|---|---|---|
-| `id` | `INT` | Não | PK | Identificador do registro. Restrição `PRIMARY KEY AUTO_INCREMENT`. |
-| `cliente_id` | `INT` | Não | FK → CLIENTE.id | Cliente da venda. Restrição `NOT NULL`. |
-| `funcionario_id` | `INT` | Não | FK → FUNCIONARIO.id | Funcionário responsável. Restrição `NOT NULL`. |
-| `data` | `DATE` | Não | - | Data do registro. Restrição `NOT NULL`. |
-| `valor_total` | `DECIMAL(10, 2)` | Não | - | Valor final da venda. Restrição `NOT NULL`. |
+## sale_item
 
-Restrições referenciais:
+| Coluna | Tipo | Restrição |
+|---|---|---|
+| `sale_id` | `UUID` | `NOT NULL REFERENCES sale(id)` |
+| `product_id` | `UUID` | `NOT NULL UNIQUE REFERENCES product(id)` |
+| `original_price` | `NUMERIC(12,2)` | `NOT NULL CHECK (original_price > 0)` |
+| `unit_price` | `NUMERIC(12,2)` | `NOT NULL CHECK (unit_price >= 0 AND unit_price <= original_price)` |
 
-- `CONSTRAINT fk_venda_cliente FOREIGN KEY (cliente_id) REFERENCES CLIENTE(id)`.
-- `CONSTRAINT fk_venda_funcionario FOREIGN KEY (funcionario_id) REFERENCES FUNCIONARIO(id)`.
+Restrição da tabela: `PRIMARY KEY(sale_id, product_id)`.
 
-## ITEM_VENDA
+## payment
 
-Peça, quantidade e valor dentro de uma venda.
+| Coluna | Tipo | Restrição |
+|---|---|---|
+| `sale_id` | `UUID` | `PRIMARY KEY REFERENCES sale(id)` |
+| `method` | `VARCHAR(12)` | `NOT NULL CHECK(method IN ('PIX','DINHEIRO','CARTAO'))` |
+| `amount` | `NUMERIC(12,2)` | `NOT NULL CHECK(amount > 0)` |
+| `paid_at` | `TIMESTAMP WITH TIME ZONE` | `NOT NULL` |
 
-| Coluna | Tipo SQL | Aceita nulo? | Chave | Regra SQL / finalidade |
-|---|---|---|---|---|
-| `id` | `INT` | Não | PK | Identificador do registro. Restrição `PRIMARY KEY AUTO_INCREMENT`. |
-| `venda_id` | `INT` | Não | FK → VENDA.id | Venda relacionada. Restrição `NOT NULL`. |
-| `produto_id` | `INT` | Não | FK → PRODUTO.id | Peça associada ao registro. Restrição `NOT NULL`. |
-| `quantidade` | `INT` | Não | - | Quantidade do item. O frontend atual vende uma unidade por peça. Restrição `NOT NULL DEFAULT 1`. |
-| `preco_unitario` | `DECIMAL(10, 2)` | Não | - | Preço unitário registrado. Restrição `NOT NULL`. |
-| `subtotal` | `DECIMAL(10, 2)` | Não | - | Valor do item. Restrição `NOT NULL`. |
 
-Restrições referenciais:
+## audit_event
 
-- `CONSTRAINT fk_item_venda_venda FOREIGN KEY (venda_id) REFERENCES VENDA(id) ON DELETE CASCADE`.
-- `CONSTRAINT fk_item_venda_produto FOREIGN KEY (produto_id) REFERENCES PRODUTO(id)`.
+| Coluna | Tipo | Restrição |
+|---|---|---|
+| `id` | `UUID` | `PRIMARY KEY` |
+| `actor_id` | `UUID` | `NOT NULL REFERENCES staff(id)` |
+| `action` | `VARCHAR(40)` | `NOT NULL` |
+| `entity_id` | `UUID` | `NOT NULL` |
+| `occurred_at` | `TIMESTAMP WITH TIME ZONE` | `NOT NULL` |
+| `detail` | `VARCHAR(1000)` | `NOT NULL` |
 
-## PAGAMENTO
 
-Modalidade, valor e data do pagamento de uma venda.
+## management_lock
 
-| Coluna | Tipo SQL | Aceita nulo? | Chave | Regra SQL / finalidade |
-|---|---|---|---|---|
-| `id` | `INT` | Não | PK | Identificador do registro. Restrição `PRIMARY KEY AUTO_INCREMENT`. |
-| `venda_id` | `INT` | Não | UK, FK → VENDA.id | Venda relacionada. Restrição `NOT NULL UNIQUE`. |
-| `metodo` | `VARCHAR(40)` | Não | - | Forma de pagamento. Restrição `NOT NULL`. |
-| `valor` | `DECIMAL(10, 2)` | Não | - | Valor recebido. Restrição `NOT NULL`. |
-| `data` | `DATE` | Não | - | Data do registro. Restrição `NOT NULL`. |
+| Coluna | Tipo | Restrição |
+|---|---|---|
+| `id` | `INTEGER` | `PRIMARY KEY CHECK(id=1)` |
 
-Restrições referenciais:
 
-- `CONSTRAINT fk_pagamento_venda FOREIGN KEY (venda_id) REFERENCES VENDA(id) ON DELETE CASCADE`.
+## V2 e regras complementares
 
-## Domínios usados pelo frontend
+Telefone: UNIQUE sobre regexp_replace(phone, dígitos). E-mail: UNIQUE sobre lower(btrim(email)), onde btrim(email) não é vazio. Incluem clientes arquivados.
 
-- Produto: `aguardando_triagem`, `disponivel`, `vendido`, `reprovado`.
-- Triagem: `Pendente`, `Aprovado`, `Reprovado`.
-- Conservação: Novo, Bom, Regular, Para reparo.
-- Pagamento demonstrativo: Pix, Dinheiro e Cartão.
-
-Esses domínios são strings no SQL. Não existem CHECK ou ENUM que os imponham na migração atual.
-
-## Integridade e diferenças de modelagem
-
-O SQL não torna ITEM_VENDA.produto_id único. PAGAMENTO.venda_id é único, mas uma venda pode existir sem pagamento sob as restrições do SQL. Quantidade, preço e total não têm CHECK de positividade. As regras comerciais dependem da aplicação e de validação futura. O modelo conceitual original também possui Agendamento e Relatorio, que não foram adicionados artificialmente a este dicionário.
+Uma venda exige itens e recebimento pela transação do serviço. Valores cruzados entre sale, sale_item e payment não são somados por restrição do banco. flyway_schema_history é uma tabela técnica mantida pelo Flyway.

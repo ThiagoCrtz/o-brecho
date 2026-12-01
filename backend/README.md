@@ -1,7 +1,7 @@
 # Backend do O-BRECHÓ
 
 API Java 17 + Spring Boot 3.5.16, Spring Security, JDBC e PostgreSQL.
-Pasta independente do front-end. O front-end continua demonstrativo, sem conexão com esta API.
+API utilizada pelo frontend ativo. A interface preserva o layout de balcão e envia requisições por BrechoContext/serverStore/api.ts. Veja o [guia de execução em dois processos](../APRESENTACAO.md).
 Não há importação automática de dados ou senhas do navegador.
 
 ## Executar os testes
@@ -42,7 +42,7 @@ $env:DB_PASSWORD = [System.Net.NetworkCredential]::new('', $senhaBanco).Password
 $env:BOOTSTRAP_USERNAME = 'administrador'
 $senhaInicial = Read-Host 'Senha inicial: mínimo de 12 caracteres' -AsSecureString
 $env:BOOTSTRAP_PASSWORD = [System.Net.NetworkCredential]::new('', $senhaInicial).Password
-$env:FRONTEND_ORIGIN = 'http://localhost:5174'
+$env:FRONTEND_ORIGIN = 'http://localhost:5173'
 java -jar target/brecho-api-1.0.0-SNAPSHOT.jar
 ```
 
@@ -143,7 +143,7 @@ A emissão de sessão verifica novamente a senha e a conta sob bloqueio, para n�
 uma senha antiga durante uma redefinição simultânea.
 
 A API não usa cookies nem HTTP Basic. Por isso não usa proteção CSRF baseada em cookie.
-Ao integrar o front-end, mantenha o token em memória e solicite login novamente quando expirar.
+O frontend mantém o token em memória e solicita novo login após expiração ou recarga.
 Se o transporte for alterado para cookies, a proteção CSRF precisa ser habilitada.
 
 CORS aceita somente a origem configurada em `FRONTEND_ORIGIN` (inclusive protocolo e porta).
@@ -183,18 +183,19 @@ Sessões e limites de login ficam no banco, permitindo mais de uma instância da
 
 Veja [API.md](API.md), [openapi.json](openapi.json) e [requests.http](requests.http).
 A API usa UUIDs; os identificadores numéricos do protótipo não são reutilizados.
-A futura integração precisará adaptar os nomes dos campos e substituir o armazenamento local.
+serverStore.ts adapta os campos e UUIDs do servidor ao layout ativo; registros antigos do navegador não são importados.
 
 ## Validação e limites desta entrega
 
-Em 27/11/2026, `mvn spotless:apply verify` concluiu com sucesso:
+Os relatórios locais consultados em 1 de dezembro de 2026 registram:
 **31 testes aprovados** (29 de integração e 2 de valores monetários), sem falhas ou testes ignorados.
+Esta atualização documental não executou novamente a suíte. Os relatórios do backend não comprovam, por si, o fluxo completo da interface reconectada.
 Os testes cobrem as permissões revisadas, as duas formas de desconto, contatos exclusivos,
 recusas sem gravações, histórico filtrado e a permissão de movimentação da triagem.
 Foram executados com PostgreSQL 18.3 e servidor Spring Boot real, além dos testes via MockMvc.
 O comando `mvn verify` produz o JAR e verifica a formatação.
 
-Não houve integração com o front-end, migração de dados reais, implantação em servidor,
+A reconexão do frontend está implementada; não houve migração de dados reais, implantação em servidor,
 teste de carga ou auditoria externa de segurança. Nenhum teste comprova ausência de todos os defeitos.
 O pacote externo de contatos não pôde ser obtido pelo link fornecido; esta implementação segue
 a especificação recebida, sem comparação com o ZIP. A V2 foi validada no PostgreSQL temporário

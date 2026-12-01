@@ -1,53 +1,34 @@
-# O Brechó integrado
+# Executar e apresentar O Brechó
 
-## Iniciar
+Siga os comandos do [README](README.md#executar-localmente): PostgreSQL do projeto em 55432, API em 8080 e frontend na URL do Vite, normalmente 5173. São dois terminais. Spring Boot precisa receber as variáveis do .env explicitamente; o arquivo do Compose não é carregado automaticamente.
 
-Abra o Docker Desktop. Na pasta do projeto, execute no PowerShell:
-
-    powershell -ExecutionPolicy Bypass -File iniciar.ps1
-
-Requisitos: Java 17+, Maven, Node.js/npm e Docker Desktop.
-O comando instala dependências, compila as telas, testa o backend e inicia o sistema.
-Abra http://localhost:8080. Frontend e API são servidos pelo mesmo processo.
-
-O primeiro início cria o arquivo local .env com usuário administrativo e senha aleatória.
-Consulte BOOTSTRAP_USERNAME e BOOTSTRAP_PASSWORD nesse arquivo. Não publique o arquivo.
-Alterar a senha no arquivo não altera uma conta já existente.
-
-O PostgreSQL exclusivo utiliza a porta local 55432 e o volume o-brecho_brecho-apresentacao.
-Encerrar o Java não apaga os dados. Não remova o volume do Docker.
+`iniciar.ps1` conserva o fluxo anterior de copiar o build para o JAR. A configuração atual de segurança não libera explicitamente os arquivos estáticos; ele não é o caminho recomendado para a versão reconectada. Não remova volumes nem altere migrações aplicadas para resolver inicialização.
 
 ## Roteiro
 
-1. Entrar com a conta administrativa.
-2. Cadastrar uma categoria.
-3. Em Doações e triagem, registrar uma doação e sua peça.
-4. Avaliar a peça, informar categoria, preço e localização e aprovar.
-5. Em Fazer venda, adicionar a peça e selecionar cliente cadastrado ou cadastrar um novo.
-6. Informar Pix, Dinheiro ou Cartão e confirmar o registro do recebimento.
-7. Conferir comprovante interno, caixa e histórico do cliente.
-8. Na Equipe, criar contas de atendente e triagem para demonstrar as restrições.
+1. Autenticar com conta real da API; não usar o login demonstrativo antigo.
+2. Usar categoria existente, ou criar uma pela API como administrador (`POST /api/categorias`, corpo com `nome` e `descricao`). Não há formulário ativo de categoria.
+3. Registrar doação e peça; conferir a situação pendente.
+4. Aprovar como administrador com categoria, preço e localização.
+5. Selecionar peça disponível e cliente, ou preencher novo cliente na venda.
+6. Confirmar meio de recebimento e valor; conferir comprovante interno.
+7. Consultar histórico e estoque. Para verificar caixa por datas, considerar a diferença documentada entre filtro da tela e intervalo normalizado da API.
+8. Autenticar em outro navegador e conferir os mesmos registros.
+9. Demonstrar permissões: somente administrador decide triagem, concede descontos e consulta caixa geral; todos consultam histórico com clienteId.
 
-Somente administrador decide triagem, concede desconto, consulta caixa/relatórios e gerencia contas.
-Atendente vende pelo preço integral. Triagem consulta e movimenta peças disponíveis.
-Os três perfis cadastram clientes e doações e consultam histórico individual.
-Contatos exclusivos incluem cadastros arquivados.
+## Conferir as tabelas pelo PowerShell
 
-O token fica somente em memória; atualizar a página exige novo login.
-Em falha de comunicação durante uma venda, use Reenviar a mesma venda na mesma tela.
-Não feche essa tela antes de confirmar o resultado.
+```powershell
+docker exec o-brecho-banco-1 psql -U brecho -d brecho -c "SELECT p.name, p.status, d.origin FROM product p JOIN donation d ON d.id=p.donation_id;"
+docker exec o-brecho-banco-1 psql -U brecho -d brecho -c "SELECT * FROM sale ORDER BY created_at DESC;"
+```
 
-## Backup
+O nome do contêiner corresponde ao Compose de apresentação; confira `docker ps` se o ambiente for diferente. Triagem é estado da peça, não uma tabela separada.
 
-    powershell -ExecutionPolicy Bypass -File backup.ps1 -TestarRestauracao
+## Reenvio, backup e limites
 
-O backup fica em backups. O teste restaura em outro banco e compara quantidades e totais,
-sem substituir o banco original. Guarde uma cópia fora do computador com acesso restrito.
-A frequência, retenção e responsabilidade institucional precisam ser acordadas com a ANG.
+Se a resposta da venda se perder, confirme novamente a mesma venda mantendo a página aberta. O provedor conserva corpo e chave. Consulte o histórico antes de iniciar outra venda após uma resposta incerta.
 
-## Limites
+O script `backup.ps1 -TestarRestauracao` realiza cópia e restauração em base separada. Há evidência histórica, sem repetição nesta atualização. Guarde backups fora do repositório e defina frequência, retenção e responsáveis.
 
-O sistema registra recebimentos; não processa transações bancárias, emite documentos fiscais,
-controla despesas ou oferece estornos. O ambiente local destina-se à apresentação.
-Hospedagem pública, HTTPS e aceite da ANG não foram realizados.
-O aceite institucional permanece pendente por indisponibilidade de validação com o cliente.
+Não exiba senhas, tokens ou .env. O comprovante não é nota fiscal; o sistema não processa cobrança bancária. A [monografia](docs/MonografiaBrecho.pdf) distingue implementação, evidências anteriores e avaliação institucional pendente.
