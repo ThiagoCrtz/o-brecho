@@ -1,0 +1,12 @@
+.workspace {display:grid;gap:24px;margin-top:24px}
+.main {margin-block:0}
+.workspace .panel {margin-bottom:0}
+.workspace summary {font-weight:700;cursor:pointer;min-height:44px}
+.workspace details form {margin-top:20px}
+.workspace fieldset {border:0;padding:0;margin:0;min-width:0}
+.workspace .sale-line {display:flex;align-items:center;gap:16px;flex-wrap:wrap;border-bottom:1px solid var(--line);padding:16px 0}
+.success-message {padding:16px;background:var(--success-bg);color:var(--primary);border-left:4px solid var(--primary)}
+.workspace small {overflow-wrap:anywhere}
+.pagination {margin-top:20px}
+@media(max-width:760px){.workspace .grid-2,.workspace .form-grid{grid-template-columns:1fr}}
+@media print{.topbar,.skip-link,button,form,details{display:none!important}.app{display:block}.main{padding:0}.panel{break-inside:avoid}}

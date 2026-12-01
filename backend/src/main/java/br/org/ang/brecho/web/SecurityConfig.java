@@ -52,6 +52,8 @@ public class SecurityConfig {
                     .permitAll()
                     .requestMatchers(HttpMethod.GET, "/health")
                     .permitAll()
+                    .requestMatchers(HttpMethod.GET, "/", "/index.html", "/assets/**")
+                    .permitAll()
                     .anyRequest()
                     .authenticated())
         .exceptionHandling(

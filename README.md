@@ -7,8 +7,9 @@ O sistema acompanha doações, triagem, peças disponíveis, clientes, vendas e 
 A interface prioriza pessoas com pouca familiaridade com tecnologia: linguagem direta,
 controles legíveis e tarefas do dia a dia visíveis.
 
-**Estado em 10/11/2026:** front-end demonstrativo e backend implementado em pastas independentes.
-A interface ainda não está conectada à API. Publicar o código no GitHub não implanta o sistema.
+**Estado em 30/11/2026:** frontend integrado à API e PostgreSQL, com fluxo testado pelo navegador.
+Para a apresentação, siga [APRESENTACAO.md](APRESENTACAO.md). Execute iniciar.ps1 e abra http://localhost:8080.
+Resultados e limites estão em [VALIDACAO-INTEGRADA.md](VALIDACAO-INTEGRADA.md).
 
 [Estado atual](docs/estado-atual.md) · [Documentação](docs/README.md) ·
 [Backend e permissões](backend/README.md) · [Contrato HTTP](backend/API.md) ·
@@ -17,7 +18,7 @@ A interface ainda não está conectada à API. Publicar o código no GitHub não
 ## O que está implementado
 
 - Recebimento de doações e avaliação das peças.
-- Aprovação de triagem por administradores ou responsáveis pela triagem.
+- Aprovação, descarte e reavaliação de triagem somente por administradores.
 - Catálogo, estoque e localização de peças disponíveis.
 - Clientes e histórico de compras.
 - Vendas com descontos, registro de pagamento e relatórios por período.
@@ -53,9 +54,9 @@ npm run dev
 ```
 
 Abra o endereço informado pelo Vite, normalmente http://localhost:5173.
-O front-end usa dados fictícios e armazenamento local do navegador.
-Contas demonstrativas: `admin`, `atendente` e `clara`, senha `123456`.
-Essas contas não são credenciais do backend e não devem ser usadas como acesso de produção.
+A interface usa a API por proxy local. Mantenha o backend ligado na porta 8080.
+O usuário administrativo inicial é configurado no backend; não há login demonstrativo.
+O script iniciar.ps1 serve as telas e a API juntos na porta 8080.
 
 [Guia do front-end](frontend/README.md) · [Redesenho acessível](docs/prototipos/redesenho-acessivel.md)
 
@@ -87,24 +88,24 @@ A API usa UUIDs e exige autenticação própria. A migração atual está em
 | Operação | Administrador | Atendente | Triagem |
 |---|---|---|---|
 | Receber doação e consultar peças | Sim | Sim | Sim |
-| Aprovar triagem | Sim | Não | Sim |
-| Vender e conceder descontos | Sim | Sim | Não |
-| Consultar relatórios e histórico | Sim | Sim | Sim |
+| Aprovar, descartar e reavaliar triagem | Sim | Não | Não |
+| Vender pelo preço integral | Sim | Sim | Não |
+| Conceder descontos e consultar caixa/relatórios | Sim | Não | Não |
+| Consultar histórico individual | Sim | Sim | Sim |
 | Gerenciar equipe e senhas | Sim | Não | Não |
 
 Consulte a [matriz completa e as regras de negócio](backend/README.md).
-As verificações seguras são realizadas no backend. A interface demonstrativa não substitui
-essas verificações.
+As verificações de autorização são realizadas no backend, além das restrições de interface.
 
 ## Verificações realizadas
 
-- Front-end: 8 testes de regras aprovados, verificação TypeScript e build.
-- Backend: 25 testes aprovados, incluindo PostgreSQL real, concorrência de vendas,
+- Frontend: TypeScript, build, fluxo integrado pelo navegador e perfis em tela móvel.
+- Backend: 31 testes aprovados, incluindo PostgreSQL real, concorrência de vendas,
   reversão de transações, permissões, autenticação e HTTP real.
 - [Comandos para repetir a validação](CONTRIBUTING.md).
 - [Evidências e limitações do backend](backend/README.md#validação-e-limites-desta-entrega).
 
-Ainda faltam integração front-end/API, validação com a equipe da ANG, testes de carga
+Ainda faltam validação com a equipe da ANG, testes de carga no ambiente de produção
 e preparação da operação em produção. Não foram migrados dados reais.
 
 ## Documentação

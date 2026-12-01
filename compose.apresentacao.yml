@@ -1,0 +1,18 @@
+services:
+  banco:
+    image: postgres:18
+    environment:
+      POSTGRES_DB: brecho
+      POSTGRES_USER: brecho
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?Configure .env}
+    ports:
+      - "127.0.0.1:55432:5432"
+    volumes:
+      - brecho-apresentacao:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U brecho -d brecho"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+volumes:
+  brecho-apresentacao:
