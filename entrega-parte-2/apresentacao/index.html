@@ -86,22 +86,7 @@
   .code .a{color:#9a3b2e;font-weight:700}
   .code .s{color:#1f6b45}
   .code .n{color:#8a4b0f;font-weight:600}
-  .notes{
-    display:none;
-    position:fixed;
-    left:0;right:0;bottom:0;
-    max-height:38vh;
-    overflow:auto;
-    background:#fff;
-    color:#000;
-    padding:1.2rem 2rem 2rem;
-    z-index:50;
-    font-size:.92rem;
-    line-height:1.5;
-    text-transform:none;
-  }
-  body.show-notes .notes{display:block}
-  @media (max-width:820px){
+@media (max-width:820px){
     .slide{padding:8vh 8vw}
     .grid2{grid-template-columns:1fr;gap:.4rem}
     h1{font-size:2.8rem}
@@ -126,7 +111,6 @@
     }
     .slide:last-child{page-break-after:auto;break-after:auto}
     .slide-inner{max-width:11.3in}
-    .notes{display:none!important}
   }
 </style>
 </head>
@@ -137,9 +121,7 @@
     <div class="slide-inner">
       <h1>Backend JPA</h1>
       <p class="lead">Doações · triagem · estoque · vendas</p>
-    </div>
-    <aside class="notes">Gustavo · 0:00–0:20. “Bom dia. Este é o backend do O Brechó, o sistema interno do brechó da ANG. A Parte 2 é Java com Spring Boot, JPA e H2. A equipe é Arthur, Eduardo, Thiago e eu, Gustavo. A demo roda local.”</aside>
-  </section>
+    </div></section>
 
   <section class="slide" data-title="Fluxo">
     <div class="slide-inner">
@@ -147,9 +129,7 @@
       <p class="lead">Doação → peça pendente</p>
       <p class="lead">Triagem → disponível ou descartada</p>
       <p class="lead">Venda → item + pagamento + baixa</p>
-    </div>
-    <aside class="notes">Gustavo · 0:20–2:30. “A peça entra pela doação e nasce pendente. Na triagem recebe categoria, preço e localização, e vira disponível ou descartada. Só então pode ser vendida. É esse estado que impede vender uma peça que ainda não foi avaliada.”</aside>
-  </section>
+    </div></section>
 
   <section class="slide" data-title="Arquitetura">
     <div class="slide-inner">
@@ -158,9 +138,7 @@
       <p class="lead">Java/OO · entidades com estado</p>
       <p class="lead">Spring Boot · aplicação executável</p>
       <p class="lead">Service · regras e transações</p>
-    </div>
-    <aside class="notes">Thiago · 2:30–3:45. “O controller só traduz HTTP; o service decide e controla a transação; o repository persiste. Java e orientação a objetos aparecem nas entidades, com campos privados e métodos de negócio. DTO e mapper ficam entre a API e o domínio.”</aside>
-  </section>
+    </div></section>
 
   <section class="slide" data-title="Modelo">
     <div class="slide-inner">
@@ -185,9 +163,7 @@
       </div>
       <p class="lead" style="margin-top:1.2em">8 tabelas · 8 FKs · FK no lado N</p>
       <p class="note">Item venda guarda preço · sem many-to-many</p>
-    </div>
-    <aside class="notes">Thiago · 3:45–5:00. “Aqui está o JPA. O Produto é o dono da FK: <code>@ManyToOne</code> com <code>@JoinColumn</code>. A lista em Doacao é só o lado inverso, com <code>mappedBy</code>. Pagamento é 1:1. O DER tem o diagrama completo.”</aside>
-  </section>
+    </div></section>
 
   <section class="slide" data-title="API">
     <div class="slide-inner">
@@ -212,9 +188,7 @@
   }
 }</pre>
       </div>
-    </div>
-    <aside class="notes">Arthur · 5:00–6:15. “Este JSON é a resposta de uma venda: total, itens e pagamento. O CRUD está em cinco recursos. A venda só tem POST e GET; PUT/DELETE retornam 405. As relações têm endpoints próprios.”</aside>
-  </section>
+    </div></section>
 
   <section class="slide" data-title="DTOs e validação">
     <div class="slide-inner">
@@ -234,9 +208,7 @@
   <span class="a">@NotBlank</span> String localizacao
 ) {}</pre>
       </div>
-    </div>
-    <aside class="notes">Arthur · 6:15–7:30. “Este record é a entrada da triagem: <code>@NotNull</code>, <code>@DecimalMin</code> e <code>@NotBlank</code>. A validação acontece antes do service. A saída é DTO, então não há ciclo venda-item-venda. O erro 400 volta com campo e mensagem.”</aside>
-  </section>
+    </div></section>
 
   <section class="slide" data-title="Regras">
     <div class="slide-inner">
@@ -258,9 +230,7 @@
   ...
 }</pre>
       </div>
-    </div>
-    <aside class="notes">Eduardo · 7:30–8:40. “Este método é a venda: <code>@Transactional</code>, lock na peça, checagem de status e conflito. Item, pagamento e baixa ficam na mesma transação. O H2 é em memória e o seed recria o cenário.”</aside>
-  </section>
+    </div></section>
 
   <section class="slide" data-title="Demonstração">
     <div class="slide-inner">
@@ -273,9 +243,7 @@
         <p class="note">Limites · login único · venda imutável</p>
       </div>
       <p class="punch">Perguntas?</p>
-    </div>
-    <aside class="notes">Eduardo · 8:40–10:00. “Vou mostrar o fluxo com o seed: a doação com quatro peças, a tentativa de vender uma peça pendente, o 409, a aprovação, a venda com pagamento e o H2. O que foi executado: nove testes, zero falhas; trinta e oito checks HTTP; oito tabelas e oito FKs. Os limites estão no README. Perguntas?”</aside>
-  </section>
+    </div></section>
 
 </main>
 
@@ -298,8 +266,6 @@
       event.preventDefault(); show(0);
     } else if (event.key === 'End') {
       event.preventDefault(); show(slides.length - 1);
-    } else if (event.key.toLowerCase() === 'n') {
-      event.preventDefault(); document.body.classList.toggle('show-notes');
     } else if (event.key.toLowerCase() === 'p') {
       event.preventDefault(); window.print();
     }
