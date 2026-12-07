@@ -82,3 +82,7 @@ O fluxo completo da reconexão precisa ser repetido para nova evidência ponta a
 ## Equipe
 
 Arthur Mendes Entsev, Eduardo Kioshi Yasuoka, Gustavo Henrique Oliveira da Silva e Thiago Pereira Cortez. Parceiro: Associação Nova Geração. Evolução do [projeto original ANG](https://github.com/arthurlynow098/ANG), com créditos e fontes acadêmicas preservados.
+
+## Entrega Parte 2 — Backend JPA/H2
+
+A versão validada da disciplina está em [entrega-parte-2/README.md](entrega-parte-2/README.md). Inclui backend Spring Boot/JPA/H2, frontend de demonstração, DER, testes, Postman e apresentação.

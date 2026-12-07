@@ -1,0 +1,37 @@
+server:
+  port: 8081
+  servlet:
+    session:
+      timeout: 30m
+      cookie:
+        http-only: true
+        same-site: strict
+
+spring:
+  application:
+    name: o-brecho-jpa
+  datasource:
+    # Banco em memória: a demonstração começa sempre com os mesmos dados.
+    # Para persistir entre reinícios use o profile "file" (application-file.yml).
+    url: jdbc:h2:mem:brecho;DB_CLOSE_DELAY=-1;DB_CLOSE_ON_EXIT=FALSE
+    username: sa
+    password: ""
+  h2:
+    console:
+      enabled: true
+      path: /h2-console
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: create-drop
+    properties:
+      hibernate:
+        format_sql: true
+  jackson:
+    deserialization:
+      fail-on-unknown-properties: true
+
+app:
+  admin:
+    username: ${BRECHO_ADMIN_USER:admin}
+    password: ${BRECHO_ADMIN_PASSWORD:Admin@12345}

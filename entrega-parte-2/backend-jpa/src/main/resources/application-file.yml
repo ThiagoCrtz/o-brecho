@@ -1,0 +1,10 @@
+# Perfil opcional para persistir os dados em arquivo local.
+# Uso: mvn spring-boot:run -Dspring-boot.run.profiles=file
+#      java -jar target/brecho-jpa-1.0.0.jar --spring.profiles.active=file
+# Console H2: jdbc:h2:file:./data/brecho
+spring:
+  datasource:
+    url: jdbc:h2:file:./data/brecho
+  jpa:
+    hibernate:
+      ddl-auto: update
