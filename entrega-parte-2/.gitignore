@@ -1,0 +1,6 @@
+backend-jpa/target/
+backend-jpa/data/
+*.log
+.idea/
+.vscode/
+.DS_Store

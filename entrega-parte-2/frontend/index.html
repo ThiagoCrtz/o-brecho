@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Sistema interno de gestão do O Brechó ANG">
+  <title>O Brechó · ANG</title><link rel="stylesheet" href="/style.css"><script type="module" src="/app.js"></script>
+</head>
+<body class="signed-out">
+  <section id="login" class="login-screen" aria-labelledby="login-title">
+    <div class="login-intro"><div class="brand"><div class="brandmark">B</div><div><strong>O Brechó</strong><small>ASSOCIAÇÃO NOVA GERAÇÃO</small></div></div><div><p class="eyebrow">GESTÃO COM PROPÓSITO</p><h1>Transformando doações em novas oportunidades.</h1><p>Organize o recebimento, a triagem e as vendas em um só lugar.</p></div><small>Projeto Integrador · Fatec Sorocaba</small></div>
+    <div class="login-main"><div class="login-card"><p class="eyebrow">ACESSO RESTRITO</p><h1 id="login-title">Bem-vindo de volta</h1><p class="subtitle">Entre com sua conta para acessar o painel.</p>
+      <form id="login-form"><label for="login-user">Usuário</label><input id="login-user" name="username" autocomplete="username" placeholder="Seu usuário" required><label for="login-password">Senha</label><div class="password-row"><input id="login-password" name="password" type="password" autocomplete="current-password" placeholder="Sua senha" required><button id="toggle-password" class="secondary" type="button" aria-pressed="false">Mostrar</button></div><p id="login-error" class="error" role="alert" hidden></p><button id="login-submit" type="submit">Entrar no sistema</button></form><p class="login-caption">Ambiente acadêmico · Acesso administrativo</p>
+    </div></div>
+  </section>
+  <aside class="sidebar" hidden>
+    <div class="brand"><div class="brandmark">B</div><div><strong>O Brechó</strong><small>ASSOCIAÇÃO NOVA GERAÇÃO</small></div></div>
+    <div class="navlabel">GESTÃO DO BRECHÓ</div>
+    <nav id="nav" aria-label="Menu principal">
+      <button data-view="inicio" class="active"><span>◈</span> Visão geral</button>
+      <button data-view="doacoes"><span>♡</span> Doações</button>
+      <button data-view="triagem"><span>◷</span> Triagem</button>
+      <button data-view="produtos"><span>▤</span> Estoque</button>
+      <button data-view="clientes"><span>◎</span> Clientes</button>
+      <button data-view="vendas"><span>▣</span> Vendas</button>
+      <button data-view="categorias"><span>◇</span> Categorias</button>
+      <button data-view="equipe"><span>♙</span> Equipe</button>
+    </nav>
+    <div class="sidebar-foot"><div class="connection"><i id="dot"></i><span id="connection">Conectando à API…</span></div><small>Projeto Integrador · Fatec Sorocaba</small></div>
+  </aside>
+  <main hidden>
+    <header class="top"><div>PAINEL OPERACIONAL <span class="muted">/ ANG</span></div><div class="topright"><span id="actor" class="pill"></span><button id="logout" class="secondary" type="button">Sair</button><button id="refresh" class="secondary" title="Atualizar dados">↻ Atualizar</button></div></header>
+    <div class="workspace"><div id="notice" role="status" aria-live="polite" hidden></div><div id="content" aria-live="polite"><p>Carregando dados do servidor…</p></div></div>
+  </main>
+  <dialog id="dialog"><div class="dialog-head"><h2 id="dialog-title"></h2><button id="close" type="button" aria-label="Fechar" class="secondary">✕</button></div><div id="dialog-content"></div><p id="dialog-error" class="error" role="alert" hidden></p></dialog>
+  <noscript>Ative o JavaScript para usar o sistema.</noscript>
+</body>
+</html>
